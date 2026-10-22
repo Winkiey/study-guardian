@@ -253,3 +253,93 @@ describe('★ --list', () => {
     assert.ok(/用户 \d+ · 课程 \d+/.test(out), `每一份都该有内容摘要：\n${out}`);
   });
 });
+
+/**
+ * 一台服务器上常常不止这一个站点，别的站点同样有自己的 SQLite，
+ * 同样处在 WAL 模式下、被自己的服务打开着。
+ *
+ * 所以 `--extra-db` 必须做到**和主库一模一样的两件事**：
+ * 用 VACUUM INTO（不是拷文件），以及打开验一遍。
+ * 下面第一条断言就是用来钉死"不是拷文件"的 —— 它在库被打开着的时候最有意义。
+ */
+describe('★★ --extra-db：顺带把别的站点的库也备进来', () => {
+  /**
+   * ⚠️ 这一组每个用例都用自己的 `--out`（一个独立的备份目录）。
+   *
+   * 第一版是复用共用的 BACKUP_DIR，然后用"目录名排序取最后一个"来认自己刚做的那份 ——
+   * 结果同一秒里有好几个用例各自跑了一次备份（目录名后缀出现 -2、-3、-4），
+   * "最后一个"未必是自己那份，断言就红在了**不该红的地方**。
+   * 反向验证时正是这样暴露的：拷文件那个 bug 确实红了，但红的原因是路径找不到，
+   * 而不是行数不对 —— 那种守卫等于没在守。
+   */
+  const isoDir = (name) => path.join(TMP, `backups-${name}`);
+
+  /** 造一个"别人的库"：一张表三行，**并且保持连接打开**（模拟服务正在跑） */
+  async function makeOtherDb(file) {
+    const { DatabaseSync } = await import('node:sqlite');
+    const h = new DatabaseSync(file);
+    h.exec('PRAGMA journal_mode = WAL');
+    h.exec('CREATE TABLE IF NOT EXISTS feed (id INTEGER PRIMARY KEY, title TEXT)');
+    for (const t of ['a', 'b', 'c']) h.exec(`INSERT INTO feed (title) VALUES ('${t}')`);
+    return h;   // ⚠️ 故意不 close：关掉会 checkpoint 回主文件，就测不出 WAL 那个坑了
+  }
+
+  test('★★ 别站的库被完整快照进来（不是拷文件：库开着也一行不少）', async () => {
+    const other = path.join(TMP, 'other-site');
+    fs.mkdirSync(other, { recursive: true });
+    const otherDb = path.join(other, 'other.sqlite');
+    const handle = await makeOtherDb(otherDb);
+    try {
+      const outDir = isoDir('ok');
+      const { code, out } = runBackup(['--out', outDir, '--extra-db', otherDb]);
+      assert.equal(code, 0, `带 --extra-db 的备份应该成功：\n${out}`);
+
+      const dirs = fs.readdirSync(outDir).sort();
+      assert.equal(dirs.length, 1, `这个独立目录里应该只有一份备份，实际 ${dirs.length}`);
+      const dir = path.join(outDir, dirs[0]);
+
+      const snap = path.join(dir, 'extra', 'other.sqlite');
+      assert.ok(fs.existsSync(snap), `快照应该在 extra/ 下：\n${out}`);
+
+      // ★ 打开数一遍：库还开着、数据还在 wal 里的时候，拷文件只能数出 0 行
+      const { DatabaseSync } = await import('node:sqlite');
+      const check = new DatabaseSync(snap);
+      try {
+        const n = Number(check.prepare('SELECT COUNT(*) n FROM feed').get().n);
+        assert.equal(n, 3, '★ 别站库的快照里行数不对 —— 多半是拷文件而不是 VACUUM INTO');
+      } finally {
+        check.close();
+      }
+
+      // 清单里记下来源路径，恢复时不用猜
+      const m = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+      assert.equal(m.extraDbs.length, 1, '★ 清单里没记下这个 --extra-db');
+      assert.equal(m.extraDbs[0].from, path.resolve(otherDb));
+      assert.equal(m.extraDbs[0].integrity, 'ok');
+      assert.ok(m.extraDbs[0].tables >= 1, `表数不对：${m.extraDbs[0].tables}`);
+      assert.deepEqual(m.extraDbFailures, [], '不该有失败项');
+      assert.ok(/另备：/.test(out), `输出里应该说清备了哪些库：\n${out}`);
+    } finally {
+      handle.close();
+    }
+  });
+
+  test('★★ 路径写错时**以非 0 退出**（不能悄悄漏掉一个库）', () => {
+    const outDir = isoDir('missing');
+    const { code, out } = runBackup(['--out', outDir, '--extra-db', path.join(TMP, '并不存在.sqlite')]);
+    assert.notEqual(code, 0, `★ 库没备成却退出了 0 —— 那个站点的数据等于没有任何备份：\n${out}`);
+    assert.ok(/另备失败/.test(out), out);
+    assert.ok(/没备成/.test(out), '应该明确说这一份里那个库是缺的');
+  });
+
+  test('★ 不给 --extra-db 时行为完全不变（不建 extra 目录）', () => {
+    const outDir = isoDir('plain');
+    const { code } = runBackup(['--out', outDir]);
+    assert.equal(code, 0);
+    const dirs = fs.readdirSync(outDir).sort();
+    const dir = path.join(outDir, dirs.at(-1));
+    assert.ok(!fs.existsSync(path.join(dir, 'extra')), '★ 没给 --extra-db 却建了 extra 目录');
+    const m = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+    assert.deepEqual(m.extraDbs, [], '没给 --extra-db 时清单里应该是空数组');
+  });
+});

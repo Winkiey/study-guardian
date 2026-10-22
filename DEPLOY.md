@@ -475,6 +475,19 @@ crontab -e
 
 `--keep` 默认保留最近 14 份，轮换脚本自己会做，不需要再写一个 `find -delete`。
 
+> **同一台机器上还有别的站点？** 把它们的 SQLite 也用同一个脚本一起备 ——
+> 加 `--extra-db`（可以给多个），它们会被 `VACUUM INTO` 快照进**同一份备份目录**的
+> `extra/` 下，轮换和 `--status` 检查都还是同一套：
+>
+> ```
+> 0 3 * * * cd /opt/study-guardian && node scripts/backup.mjs --extra-db /opt/别的站点/data/app.sqlite >> backups/backup.log 2>&1
+> ```
+>
+> ⚠️ **别用 `tar` 去打包别人站点的库文件**：它们同样在 WAL 模式下、同样被自己的
+> 服务打开着，`tar` 会得到"库和 wal 来自不同时刻"的一对文件 —— 和这个脚本开头
+> 讲的那个坑是同一个。`--extra-db` 走的还是 `VACUUM INTO`，备完还会打开做
+> `integrity_check`；哪条路径写错了，脚本会**以非 0 退出**，不会假装备好了。
+
 > **为什么日志要重定向到文件**：cron 只在有输出时才给你发信，而很多机器的
 > 邮件是没配的 —— 那样失败就**悄无声息**了。写进 `backups/backup.log` 之后，
 > 出问题能翻出来看。
@@ -508,6 +521,7 @@ node scripts/backup.mjs --list
 | `node scripts/backup.mjs` | 数据库 + 头像 | **每天**用这个。小、快，而数据库是唯一无法重建的东西 |
 | `node scripts/backup.mjs --with-files` | 上面 + 课件原文件 | 整机搬家前跑一次。课件可能很大，而且多数能从老师那儿再拿到 |
 | `node scripts/backup.mjs --keep 30` | 同上，保留 30 份 | 想留更久 |
+| `node scripts/backup.mjs --extra-db 别的库` | 上面 + 别的站点的库（`extra/` 下） | 这台机器上不止跑这一个站点时 |
 
 > **默认不备课件是刻意的**：恢复时缺了它们，库里的记录会指向不存在的文件
 > （资料列表还在，但点开打不开）。所以这是"日常备份"和"搬家"两种用途的取舍，

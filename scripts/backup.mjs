@@ -41,6 +41,23 @@
  *   node scripts/backup.mjs --status           # 最近一次备份是什么时候？是不是太久没备了？
  *   node scripts/backup.mjs --list             # 列出所有备份
  *
+ *   # 同一台机器上还有别的站点？把它们的 SQLite 也一起快照进来（可重复）
+ *   node scripts/backup.mjs --extra-db /opt/别的站点/data/app.sqlite
+ *
+ * ## `--extra-db` 是干什么的
+ *
+ * 一台服务器上常常不止这一个站点。别的站点的数据库同样处在 WAL 模式下，
+ * 同样会被其它进程打开着 —— 也就是说 `tar` 它们会遇到和本项目的 `app.db`
+ * **完全一样**的问题（库和 wal 来自不同时刻）。
+ *
+ * 所以这里复用同一套动作：`VACUUM INTO` 生成原子快照，再打开做一次
+ * `PRAGMA integrity_check`（**不能**像主库那样去数 `courses` —— 别人的库里
+ * 根本没有这张表）。快照统一放进这一份备份目录的 `extra/` 下，
+ * 于是"一次备份 = 一份目录 = 这台机器上所有站点"，轮换和状态检查也只有一套。
+ *
+ * 失败的 `--extra-db`（路径不对、库损坏）会让整个脚本以非 0 退出 ——
+ * 理由和文件开头那条一样：**悄悄跳过一个库的备份比没有备份更危险**。
+ *
  * 退出码：0 成功；非 0 失败（crontab 会因此给你发信，日志里也看得出来）。
  * 这一点很重要 —— 一个**悄悄失败**的备份比没有备份更危险：
  * 你以为有。
@@ -58,6 +75,18 @@ const optOf = (name, fallback) => {
   const i = args.indexOf(name);
   return i >= 0 && args[i + 1] !== undefined ? args[i + 1] : fallback;
 };
+
+/**
+ * `--extra-db` 可以出现**多次**，所以不能用 optOf（它只会返回第一个）。
+ * 这里把每一个都收下来，顺序照命令行里的顺序。
+ */
+const EXTRA_DBS = (() => {
+  const found = [];
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === '--extra-db' && args[i + 1] !== undefined) found.push(args[i + 1]);
+  }
+  return found;
+})();
 
 /**
  * 备份放哪：默认项目下的 backups/，可以用 BACKUP_DIR 指走（指到别的盘更稳妥）。
@@ -172,6 +201,72 @@ function uniqueStampDir() {
   return path.join(BACKUP_DIR, name);
 }
 
+/**
+ * 把**别的站点**的 SQLite 也快照进这一份备份。
+ *
+ * 每条都：VACUUM INTO（原子、服务在跑也安全）→ 打开做 integrity_check。
+ * 失败的不吞掉，收集起来交给调用方以非 0 退出 —— 见文件开头那条理由。
+ *
+ * @returns {{done: Array, failed: Array}}
+ */
+function snapshotExtraDbs(dir) {
+  const done = [];
+  const failed = [];
+  if (!EXTRA_DBS.length) return { done, failed };
+
+  const extraDir = path.join(dir, 'extra');
+  fs.mkdirSync(extraDir, { recursive: true });
+
+  for (const spec of EXTRA_DBS) {
+    const src = path.resolve(spec);
+    const name = path.basename(src);
+    const dst = path.join(extraDir, name);
+    let handle = null;
+    try {
+      if (!fs.existsSync(src)) throw new Error(`找不到 ${src}`);
+      // 这个库同样可能正被它自己的服务打开着（WAL 模式），所以只能 VACUUM INTO
+      handle = new DatabaseSync(src);
+      handle.exec(`VACUUM INTO '${dst.replace(/'/g, "''")}'`);
+
+      // 验证：把快照打开做一次完整性检查。
+      // ⚠️ 不能照搬主库那套「数 courses」—— 别人的库里没有这张表。
+      const check = new DatabaseSync(dst);
+      let integrity = 'unknown';
+      let tables = '?';
+      try {
+        integrity = String(check.prepare('PRAGMA integrity_check').get().integrity_check);
+        tables = Number(check.prepare(
+          "SELECT COUNT(*) n FROM sqlite_master WHERE type = 'table'",
+        ).get().n);
+      } finally {
+        check.close();
+      }
+      if (integrity !== 'ok') throw new Error(`完整性检查没通过：${integrity}`);
+
+      // ⚠️ 一张表都没有的库要**说出来**。
+      //    反向验证时见过这个症状：把 VACUUM INTO 换成拷文件，得到的是一个
+      //    4 KB、0 张表、`integrity_check` 却说 ok 的"空壳" —— 光看完整性
+      //    根本发现不了。这里只警告不失败：刚建的空库本来就是 0 张表。
+      if (!(tables >= 1)) {
+        console.warn(`  ⚠️ ${name} 的快照里一张表都没有 —— 是刚建的空库，还是没备到真东西？`);
+      }
+
+      done.push({
+        from: src,
+        file: path.join('extra', name),
+        bytes: fs.statSync(dst).size,
+        integrity,
+        tables,
+      });
+    } catch (err) {
+      failed.push({ from: src, error: err.message });
+    } finally {
+      try { handle?.close?.(); } catch { /* 已经关了就算了 */ }
+    }
+  }
+  return { done, failed };
+}
+
 // ============================================================
 // --status：回答"备份到底有没有在跑"
 // ============================================================
@@ -282,6 +377,10 @@ try {
     uploads = { ...copyDir(upDir, path.join(dir, 'uploads')), included: true };
   }
 
+  // ⑤ 同一台机器上别的站点的库（--extra-db，可以给多个）
+  // ⚠️ 变量名不能叫 extra —— 上面的头像统计已经用了 `extra`
+  const extraDbs = snapshotExtraDbs(dir);
+
   fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({
     createdAt: new Date().toISOString(),
     stamp: path.basename(dir),
@@ -291,6 +390,8 @@ try {
     avatars: extra,
     uploads,
     withFiles: has('--with-files'),
+    extraDbs: extraDbs.done,
+    extraDbFailures: extraDbs.failed,
   }, null, 2));
 
   // ⑤ 轮换：只留最近 KEEP 份
@@ -315,6 +416,14 @@ try {
   if (extra.files) console.log(`  头像：${extra.files} 个文件，${kb(extra.bytes)}`);
   if (uploads.included) console.log(`  课件：${uploads.files} 个文件，${kb(uploads.bytes)}`);
   else console.log('  课件：未包含（要一起备就加 --with-files）');
+  for (const d of extraDbs.done) {
+    console.log(`  另备：${d.from}`);
+    console.log(`        → ${d.file}（${kb(d.bytes)}，${d.tables} 张表，完整性 ${d.integrity}）`);
+  }
+  for (const f of extraDbs.failed) {
+    console.error(`  另备失败：${f.from}`);
+    console.error(`        ${f.error}`);
+  }
   if (removed.length) console.log(`  轮换：删掉 ${removed.length} 份旧的（保留最近 ${KEEP} 份）`);
   console.log('');
 
@@ -323,6 +432,15 @@ try {
     console.error(`  源库 ${counts.courses} 门课，备份里读出来 ${verified} 门。`);
     console.error('  如果源库本来就该有课，说明拿到的不是真正的数据库，别急着往下做。\n');
     process.exit(2);
+  }
+
+  // ⑦ 别站的库有一条没备成，同样以非 0 退出：
+  //    悄悄漏掉一个库，等于让那个站点的数据**没有任何备份**，而你以为有。
+  if (extraDbs.failed.length) {
+    console.error(`\n✗ 有 ${extraDbs.failed.length} 个 --extra-db 没备成（见上面）。`);
+    console.error('  这一份里那个库是缺的，别以为它已经被备份了。');
+    console.error('  路径写错了？还是那个库被锁住了？核对之后重跑一次。\n');
+    process.exit(3);
   }
 } catch (err) {
   console.error(`\n✗ 备份失败：${err.message}`);
