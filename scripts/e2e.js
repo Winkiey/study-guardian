@@ -5593,13 +5593,13 @@ async function run() {
       }
     }
     // --------------------------------------------------------
-    section('16. 视觉重做与动效（2026-12 第二轮）');
-    // 这一轮不是换主题色，是把组件重做了一遍：用考试页定规矩（统计条 / 连续列表 /
-    // 「课程名是标题 + 开考时间·考场是第一眼信息」），再把同一套规则验到作业、
-    // 总览、课表上。接口、流程、导航、操作位置都没动 —— 这里只查「呈现」。
+    section('16. 墨与玻璃：黑白 / 玻璃 / 衬线 / 新图标（2026-12 第三轮）');
+    // 这一轮换的是气质：全站去色（黑白）、苹果式透明玻璃、衬线标题、新品牌印记
+    // 「守」；浅色模式不再出现大块黑色；大块面板几乎直角、小块保留圆弧。
+    // 接口 / 路由 / 权限 / 提醒 / 完成逻辑 / 数据都没动 —— 这里只查「呈现」。
     // --------------------------------------------------------
     {
-      // ---- 0. 预览加载的确实是改后的资源（版本号跟着文件走，不会拿旧缓存） ----
+      // ---- 0. 预览加载的确实是改后的资源 ----
       const homeVis = await req('GET', '/');
       const visCssMatch = /<link[^>]*href="(\/static\/app\.css\?v=([^"]+))"/.exec(homeVis.text);
       const visJsMatch = /<script[^>]*src="(\/static\/app\.js\?v=([^"]+))"/.exec(homeVis.text);
@@ -5607,74 +5607,69 @@ async function run() {
       const visJsStat = fs.statSync(path.join(ROOT, 'src/web/public/app.js'));
       const visVersion = `${visJsStat.size.toString(36)}${Math.floor(visJsStat.mtimeMs).toString(36)}`
         + `-${visCssStat.size.toString(36)}${Math.floor(visCssStat.mtimeMs).toString(36)}`;
-      ok('★★ 预览页面引用的是改后版本的 CSS/JS（版本号 = 当前文件推导值）',
+      ok('★★ 页面引用的是改后版本的 CSS/JS（版本号 = 当前文件推导值）',
         Boolean(visCssMatch && visJsMatch) && visCssMatch[2] === visVersion && visJsMatch[2] === visVersion,
         `页面=${visCssMatch?.[2]}/${visJsMatch?.[2]} 期望=${visVersion}`);
       const visCss = (await req('GET', visCssMatch ? visCssMatch[1] : '/static/app.css')).text;
       const visApp = (await req('GET', visJsMatch ? visJsMatch[1] : '/static/app.js')).text;
-      ok('★★ 浏览器拿到的 CSS 就是新设计（统计条 / 反色面 / 连续列表；旧统计卡已消失）',
-        visCss.includes('.stats-bar {') && visCss.includes('--c-inverse-bg:')
-        && visCss.includes('.assignment-list {') && visCss.includes('.list-band {')
-        && !visCss.includes('.stat-grid'),
+      ok('★★ 浏览器拿到的 CSS 就是第三轮版本（玻璃 / 衬线字体 / 无旧统计卡 / 无旧靛蓝）',
+        visCss.includes('--c-glass-bg:') && visCss.includes('--font-display:')
+        && visCss.includes('@font-face') && visCss.includes("'Noto Serif SC'")
+        && visCss.includes('.stats-bar {') && !visCss.includes('.stat-grid')
+        && !visCss.includes('#4c4fc2') && !visCss.includes('#8f91ff'),
         '拿到的样式里没有新组件 —— 可能是旧缓存');
+      ok('★★ 样式里已经没有课程颜色变量与旧状态色（黑白）',
+        !/--dot-color|--block-color|--chip-color|--card-color|--next-up-color/.test(visCss)
+        && !/#3a63e8|#126b4b|#855000|#a63340|#4bc798|#e0a34a|#f58b94/.test(visCss),
+        'CSS 里还留着旧颜色');
 
-      // ---- 1. 视觉规范 ----
-      ok('★★ 底色近白浅灰 + 发丝线；装饰渐变清掉了',
-        /--c-bg:\s*#f5f5f7/.test(visCss) && !visCss.includes('radial-gradient'));
-      ok('★★ 阴影只留给浮层：卡片 / 列表行 / hero 不投影，弹窗 / 确认条仍用大阴影',
-        !/\.card\s*\{[^}]*box-shadow/.test(visCss)
-        && !/\.assignment\s*\{[^}]*box-shadow/.test(visCss)
-        && !/\.next-up\s*\{[^}]*box-shadow/.test(visCss)
-        && /\.modal\s*\{[^}]*box-shadow:\s*var\(--shadow-lg\)/.test(visCss)
-        && /\.check-confirm\s*\{[^}]*box-shadow:\s*var\(--shadow-lg\)/.test(visCss));
-      ok('★★ 统计条：四格共用一个白面 + 发丝线（不再是四张独立卡片）',
-        /\.stats-bar\s*\{[^}]*grid-auto-flow:\s*column/.test(visCss)
-        && /\.stats-bar\s*\{[^}]*border:\s*1px solid var\(--c-border\)/.test(visCss)
-        && /\.stat \+ \.stat\s*\{[^}]*border-left:\s*1px solid var\(--c-border\)/.test(visCss)
-        && !/\.stat-grid\b/.test(visCss));
-      ok('★★ 待考/待办是唯一的大数字（lead 38px），零值退成三级灰',
-        /\.stat--lead \.stat__value\s*\{[^}]*font-size:\s*38px/.test(visCss)
-        && /\.stat\.is-zero \.stat__value\s*\{[^}]*color:\s*var\(--c-text-3\)/.test(visCss));
-      ok('★★ 列表是一整块连续表面：行间只有发丝线，行本身没有边框/圆角/阴影',
-        /\.assignment-list\s*\{[^}]*border:\s*1px solid var\(--c-border\)/.test(visCss)
-        && /\.assignment\s*\{[^}]*border:\s*0;/.test(visCss)
-        && /\.assignment\s*\{[^}]*border-bottom:\s*1px solid var\(--c-border\)/.test(visCss)
-        && /\.assignment:last-child\s*\{\s*border-bottom:\s*0/.test(visCss));
-      ok('★ 圆角统一：按钮胶囊 / 输入框 10px / 卡片 16px / 弹窗 20px',
-        /\.btn\s*\{[^}]*border-radius:\s*var\(--radius-pill\)/.test(visCss)
-        && /\.input\s*\{[^}]*border-radius:\s*var\(--radius-sm\)/.test(visCss)
-        && /\.card\s*\{[^}]*border-radius:\s*var\(--radius-lg\)/.test(visCss)
-        && /\.modal\s*\{[^}]*border-radius:\s*var\(--radius-xl\)/.test(visCss)
-        && /--radius-lg:\s*16px/.test(visCss));
-      ok('★ 焦点环统一（2px 实心主色 + 2px 外扩；按钮 / 筛选 / 弹窗关闭都接上）',
-        /:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--c-primary\)/.test(visCss)
-        && /\.btn:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--c-primary\)/.test(visCss)
-        && /\.filter-tab:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--c-primary\)/.test(visCss));
-      ok('★★ 主按钮用反色面（墨色胶囊），不再用蓝紫实心',
-        /\.btn--primary\s*\{[^}]*background:\s*var\(--c-inverse-bg\)/.test(visCss)
-        && /--c-inverse-bg:\s*#1d1d1f/.test(visCss));
+      // ---- 1. 字体：自托管 Noto Serif SC ----
+      const fontFaceBlock = /@font-face\s*\{[^}]*font-family:\s*'Noto Serif SC'[^}]*\}/.exec(visCss)?.[0] || '';
+      const fontUrl = /url\('(\/static\/fonts\/[^']+)'\)/.exec(fontFaceBlock)?.[1];
+      ok('★★ 显示层字体是自托管的 Noto Serif SC（OFL），带 unicode-range 子集与 swap', 
+        Boolean(fontUrl) && /unicode-range:/.test(fontFaceBlock) && /font-display:\s*swap/.test(fontFaceBlock),
+        fontUrl || '没找到 @font-face 的 url');
+      if (fontUrl) {
+        const fontRes = await req('GET', fontUrl);
+        ok('★★ 字体文件能下载、类型是 font/woff2、走长期缓存',
+          fontRes.status === 200
+          && /font\/woff2/.test(fontRes.headers.get('content-type') || '')
+          && /immutable/.test(fontRes.headers.get('cache-control') || ''),
+          `状态码 ${fontRes.status}，类型 ${fontRes.headers.get('content-type')}，缓存 ${fontRes.headers.get('cache-control')}`);
+      }
+      const lic = await req('GET', '/static/fonts/noto-serif-sc/OFL.txt');
+      ok('★ 字体许可文件（OFL）在仓库里、能访问', lic.status === 200 && /SIL Open Font License/.test(lic.text));
 
-      // ---- 2. 动效：只给弹窗 / 筛选 / 状态反馈，120–220ms ----
-      ok('★★ 弹窗：淡入 + 上移 8px（200ms），遮罩 160ms，不用整屏毛玻璃',
-        /\.modal\s*\{[^}]*animation:\s*modal-in\s+200ms/.test(visCss)
-        && /@keyframes modal-in\s*\{[^}]*opacity:\s*0[^}]*translateY\(8px\)/.test(visCss)
-        && /\.modal-backdrop\s*\{[^}]*animation:\s*modal-backdrop-in\s+160ms/.test(visCss)
-        && !/\.modal-backdrop\s*\{[^}]*backdrop-filter/.test(visCss));
-      ok('★★ 筛选切换：选中态 180ms 过渡 + 160ms 滑块动画',
-        /\.filter-tab\s*\{[^}]*transition:[\s\S]{0,260}?background var\(--normal\)/.test(visCss)
-        && /\.filter-tab\.is-active\s*\{[^}]*animation:\s*filter-pill-in\s+160ms/.test(visCss));
-      ok('★★ 状态反馈：勾的描边 180ms；勾选框 +「已完成」文字同帧切换（不等刷新）',
-        /\.sg-check__mark path\s*\{[^}]*transition:\s*stroke-dashoffset\s+180ms/.test(visCss)
-        && /querySelectorAll\('\[data-done-badge\]'\)/.test(visApp)
-        && /querySelectorAll\('\[data-urgency-badge\]'\)/.test(visApp));
-      ok('★ 减弱动态效果有兜底；没有滚动驱动动画 / 逐条飞入 / 列表入场动画',
-        /@media \(prefers-reduced-motion: reduce\)[\s\S]{0,600}?\.assignment\.is-flashing\s*\{\s*animation:\s*none/.test(visCss)
-        && !/animation-timeline/.test(visCss)
-        && !/IntersectionObserver/.test(visApp)
-        && !/\.assignment\s*\{[^}]*animation:/.test(visCss)
-        && !/\.task\s*\{[^}]*animation:/.test(visCss));
+      // ---- 2. 新品牌印记：墨色方块 + 象牙白衬线「守」----
+      ok('★★ 侧栏品牌印记换成了「守」印章（SVG，墨底象牙白字），不再是紫底书本',
+        /<span class="brand__mark"><svg class="brand-mark"[^>]*viewBox="0 0 64 64"[\s\S]*?<rect width="64" height="64" rx="14" fill="#161513"\/>[\s\S]*?fill="#f6f4f0"\/><\/svg><\/span>/.test(homeVis.text)
+        && !/brand__mark"><svg class="icon"/.test(homeVis.text),
+        '首页侧栏里没有新的「守」印章');
+      const favRes = await req('GET', '/static/favicon.svg');
+      ok('★★ favicon 也是同一枚「守」印章（墨底象牙白，不再是靛蓝渐变）',
+        favRes.status === 200
+        && favRes.text.includes('fill="#161513"') && favRes.text.includes('fill="#f6f4f0"')
+        && !/linearGradient|#4a4cb8|#6062d8/.test(favRes.text),
+        'favicon 还是旧的');
+      const icon512 = await req('GET', '/static/icon-512.png');
+      ok('★ 主屏图标换新了（PNG，512×512，墨色底）',
+        icon512.status === 200 && /image\/png/.test(icon512.headers.get('content-type') || '')
+        && Number(icon512.headers.get('content-length') || 0) > 1500,
+        `状态码 ${icon512.status}，长度 ${icon512.headers.get('content-length')}`);
+      const manifestV3 = JSON.parse((await req('GET', '/static/manifest.webmanifest')).text);
+      ok('★ manifest / 页面 theme-color 对齐新纸底（#f1f0ec）',
+        manifestV3.theme_color === '#f1f0ec' && manifestV3.background_color === '#f1f0ec'
+        && /<meta name="theme-color" content="#f1f0ec">/.test(homeVis.text)
+        && homeVis.text.includes("'#0b0b0c'"),
+        `manifest=${manifestV3.theme_color}`);
+      ok('★ 图标描边收细到 1.6（服务端与客户端一致）',
+        /stroke-width="1\.6"/.test(homeVis.text) && /stroke-width="1\.6"/.test(visApp),
+        '有一边还是 1.8');
+      ok('★★ 课程表单里不再有「颜色标记」选择框（界面是黑白的；数据/接口字段保留）',
+        !/name="color"/.test(visApp) && !/颜色标记/.test(visApp) && !/--dot-color/.test(visApp),
+        'app.js 里还留着颜色选择 / 课程色变量');
 
-      // ---- 3. 造数据：作业（已过期 / 紧急 / 临近 / 正常 / 已完成）+ 两场考试 + 一节「明天」的课 ----
+      // ---- 3. 造数据：作业（已过期 / 紧急 / 临近 / 正常 / 已完成）+ 两场考试 ----
       const visPad = (n) => String(n).padStart(2, '0');
       const visWhen = (msFromNow) => {
         const d = new Date(Date.now() + msFromNow);
@@ -5698,70 +5693,76 @@ async function run() {
       });
       const idExamCourse = await mkVis({
         title: '高等数学(上)期末考试', kind: 'exam', courseId, dueAt: visWhen(60 * 86_400_000),
-        location: '博学楼 205', examFormat: '闭卷', examScope: '第 1-8 章',
+        location: '博学楼 205', examFormat: '闭卷', examScope: '第 1-8 章', priority: 2,
       });
-      ok('（前提）视觉验收用的 5 条作业 + 2 场考试建好了',
-        Boolean(idOverdue && idUrgent && idSoon && idNormal && idDone && idExamNear && idExamCourse));
+      // 顺便验一下「接口没动」：带 color 字段建课照旧成功，只是界面不再上色
+      const visCourseRes = await req('POST', '/api/courses', { json: { name: 'E2E 视觉-带颜色的课', color: '#ff00aa' } });
+      const visCourseId = visCourseRes.json?.course?.id || visCourseRes.json?.id;
+      ok('（前提）视觉验收用的 5 条作业 + 2 场考试 + 1 门带颜色的课建好了',
+        Boolean(idOverdue && idUrgent && idSoon && idNormal && idDone && idExamNear && idExamCourse && visCourseId));
 
-      // ---- 4. 考试页验收：第一眼读到几点开考、在哪考 ----
+      // ---- 4. 考试页：黑白状态层级 + 衬线 + 主信息 ----
       const examVis = await req('GET', '/exams');
-      ok('★★ 考试页：待考合计是唯一的大数字，三个 0 退后（is-zero）',
+      ok('★★ 考试页：待考合计是唯一的大数字，零值退后（is-zero）',
         /<div class="stat stat--lead"><span class="stat__label">待考合计<\/span><span class="stat__value">2<\/span>/.test(examVis.text)
         && ['已过期', '今天开考', '已完成'].every((w) => new RegExp(`<div class="stat[^"]*is-zero"><span class="stat__label">${w}</span><span class="stat__value">0</span>`).test(examVis.text)),
         '统计条主次不对（待考应 lead，三个 0 应 is-zero）');
-
       const examCourseRow = (examVis.text.match(new RegExp(`<article[^>]*data-assignment="${idExamCourse}"[\\s\\S]*?</article>`)) || [''])[0];
-      ok('★★ 考试行标题是课程名 + 考次（「高等数学(上)」+「期末考试」），不再把课程名念两遍',
+      ok('★★ 考试行标题是课程名 + 考次（「高等数学(上)」+「期末考试」）',
         /<h3 class="assignment__title">高等数学\(上\)<span class="assignment__title-sub">期末考试<\/span><\/h3>/.test(examCourseRow),
         examCourseRow.slice(0, 220));
       const examPrimary = /<p class="assignment__primary">([\s\S]*?)<\/p>/.exec(examCourseRow)?.[1] || '';
-      ok('★★ 第一眼主信息是「几点开考 · 在哪考」（例如「1 月 5 日 08:00 · 之远楼 303」）',
+      ok('★★ 第一眼主信息是「几点开考 · 在哪考」（时间 + 定位 + 考场）',
         /<span class="assignment__when">(?:\d{4} 年 )?\d{1,2} 月 \d{1,2} 日 \d{2}:\d{2}<\/span>/.test(examPrimary)
         && /<span class="assignment__place">[\s\S]*?博学楼 205[\s\S]*?<\/span>/.test(examPrimary)
-        && examPrimary.indexOf('博学楼 205') > examPrimary.indexOf('assignment__when'),
+        && examPrimary.indexOf('博学楼 205') > examPrimary.indexOf('assignment__when')
+        && !/assignment__sep/.test(examCourseRow),
         examPrimary.slice(0, 220));
       const examMeta = /<p class="assignment__meta">([\s\S]*?)<\/p>/.exec(examCourseRow)?.[1] || '';
-      ok('★ 倒计时 / 形式 / 范围是次要信息（在主信息下面一行小字里）',
+      ok('★ 倒计时 / 形式 / 范围是次要信息（主信息下面一行小字）',
         /后<\/span>/.test(examMeta) && /闭卷/.test(examMeta) && /范围：第 1-8 章/.test(examMeta)
         && !/博学楼 205/.test(examMeta));
-      ok('★★ 提醒写成一行小灰字（提前 7 天 · 提前 1 天 · 当天早上 7 点），不再是一串胶囊',
+      ok('★★ 提醒写成一行小灰字；高优先级是小旗（不是彩色徽标）',
         /<span class="reminder-tags"[^>]*>[\s\S]*?提前 7 天 · 提前 1 天 · 当天早上 7 点/.test(examCourseRow)
-        && !/reminder-tag"/.test(examCourseRow));
-      ok('★★ 考试行的彩色徽标只给临近 / 异常：「正常」的考试不挂徽标',
-        /data-urgency-badge>临近</.test(examVis.text)
+        && !/reminder-tag"/.test(examCourseRow)
+        && /<span class="assignment__flag">[\s\S]*?高优先级<\/span>/.test(examCourseRow)
+        && !/badge--[a-z]+[^"]*">高优先级/.test(examCourseRow));
+      ok('★★ 彩色徽标没了：临近 / 已过期用徽标形状区分；「正常」不挂徽标',
+        /badge--primary assignment__state" data-urgency-badge>临近</.test(examVis.text)
         && !/data-urgency-badge>正常</.test(examVis.text)
         && !/badge--[a-z]+[^"]*">正常</.test(examVis.text));
-      ok('★ 考试列表是一整块连续表面（两场考试装在同一个 .assignment-list 里）',
+      ok('★ 考试列表是一整块连续表面（两场考试在同一个 .assignment-list 里）',
         (examVis.text.match(/class="assignment-list"/g) || []).length === 1
         && (examVis.text.match(/<article class="assignment/g) || []).length === 2);
-      ok('★ 考试页只有右上角一个主色实心按钮（新建考试；弹窗模板里的「保存」不算）',
+      ok('★ 考试页只有右上角一个实心主按钮（新建考试；弹窗模板里的「保存」不算）',
         (examVis.text.replace(/<template[\s\S]*?<\/template>/g, '').match(/btn--primary/g) || []).length === 1);
 
-      // ---- 5. 作业页：同一套规则 + 状态文字 ----
+      // ---- 5. 作业页 ----
       const todoVis = await req('GET', '/assignments');
-      ok('★★ 作业页：已过期 / 紧急 / 临近 都有文字徽标；「正常」不挂徽标',
+      ok('★★ 作业页：已过期 / 紧急 / 临近 都有文字徽标；「正常」不挂徽标；没有课程色圆点',
         ['已过期', '紧急', '临近'].every((w) => new RegExp(`data-urgency-badge>${w}<`).test(todoVis.text))
         && !/data-urgency-badge>正常</.test(todoVis.text)
-        && !/badge--[a-z]+[^"]*">正常</.test(todoVis.text));
-      ok('★ 作业行的主信息是截止时间 + 剩余（过期写「已过 …」）',
-        new RegExp(`data-assignment="${idOverdue}"[\\s\\S]*?<span class="assignment__when">(?:\\d{4} 年 )?\\d{1,2} 月 \\d{1,2} 日 \\d{2}:\\d{2} 截止<\\/span>[\\s\\S]*?已过 \\d`).test(todoVis.text));
+        && !/--dot-color|class="dot"/.test(todoVis.text));
+      ok('★ 作业行的主信息是截止时间 + 剩余（过期写「已过 …」），分隔点是伪元素',
+        new RegExp(`data-assignment="${idOverdue}"[\\s\\S]*?<span class="assignment__when">(?:\\d{4} 年 )?\\d{1,2} 月 \\d{1,2} 日 \\d{2}:\\d{2} 截止<\\/span>[\\s\\S]*?<span class="assignment__countdown">已过 \\d`).test(todoVis.text)
+        && !/assignment__sep/.test(todoVis.text));
       ok('★ 分组带长在列表表面里；待办视图仍标 data-hides-done、且看不到已完成行',
         /<div class="assignment-list" data-hides-done="1">\s*<div class="list-band"/.test(todoVis.text)
         && !new RegExp(`data-assignment="${idDone}"`).test(todoVis.text));
-      ok('★ 作业页也只有右上角一个主色实心按钮（空态按钮是次级按钮，单测盯着）',
+      ok('★ 作业页也只有右上角一个实心主按钮',
         (todoVis.text.replace(/<template[\s\S]*?<\/template>/g, '').match(/btn--primary/g) || []).length === 1);
 
       const allVis = await req('GET', '/assignments?status=all');
       const doneCard = (allVis.text.match(new RegExp(`<article[^>]*data-assignment="${idDone}"[\\s\\S]*?</article>`)) || [''])[0];
       ok('★★ 「全部」视图仍然包含已完成的记录（/assignments?status=all 的老行为没变）',
         Boolean(doneCard) && allVis.text.includes('E2E 视觉-已完成'));
-      ok('★★ 已完成行写着「已完成」（带勾文字），且不再挂紧急度徽标',
+      ok('★★ 已完成行写着「已完成」（带勾的墨字），且不再挂紧急度徽标',
         /data-done-badge>已完成/.test(doneCard)
         && !/data-done-badge hidden/.test(doneCard)
         && /data-urgency-badge hidden/.test(doneCard),
         doneCard.slice(0, 200));
 
-      // ---- 6. 总览：下一节课比普通统计数字更醒目 ----
+      // ---- 6. 总览：浅色玻璃 hero（不再是整块黑）+ 衬线 ----
       const homeVis2 = await req('GET', '/');
       const heroVis = /<a class="next-up"[\s\S]*?<\/a>/.exec(homeVis2.text)?.[0] || '';
       ok('★★ 总览：三格统计条 + 「下一节课」hero（课程名 / 时间地点 / 倒计时 / 点进课表）',
@@ -5771,40 +5772,73 @@ async function run() {
         && /class="next-up__name">[^<]+</.test(heroVis)
         && /class="next-up__meta">[^<]+·[^<]+</.test(heroVis)
         && /class="next-up__when">[^<]+后</.test(heroVis)
-        && /href="\/timetable"/.test(heroVis),
+        && /href="\/timetable"/.test(heroVis)
+        && !/--next-up-color/.test(heroVis),
         heroVis.slice(0, 220) || '总览里没有下一节课 hero');
-      ok('★★ hero 是反色面（浅色近黑、深色反过来）：24px 课程名 + 22px 倒计时，普通统计数字只有 25px',
-        /\.next-up\s*\{[^}]*background:\s*var\(--c-inverse-bg\)/.test(visCss)
-        && /\.next-up__name\s*\{[^}]*font-size:\s*24px/.test(visCss)
-        && /\.next-up__when\s*\{[^}]*font-size:\s*22px/.test(visCss)
-        && /--c-inverse-bg:\s*#f5f5f7/.test(visCss));
+      // 取「支持 backdrop-filter 的浏览器」这一路（@supports 降级块之前）里，hero 最后一条带 background 的规则
+      const beforeFallback = visCss.slice(0, visCss.indexOf('@supports not'));
+      const lastHeroBg = [...beforeFallback.matchAll(/\.next-up\s*\{([^}]*)\}/g)]
+        .map((m) => m[1]).reverse().find((b) => /background:/.test(b)) || '';
+      ok('★★ 浅色模式不出现大块黑色：hero / 卡片 / 列表用浅色玻璃；反色面只给主按钮这类小块',
+        /var\(--c-glass-bg-strong\)/.test(lastHeroBg)
+        && !/var\(--c-inverse-bg\)/.test(lastHeroBg)
+        && /\.card,\s*[\s\S]{0,200}\.assignment-list[\s\S]{0,300}\{\s*background:\s*var\(--c-glass-bg\)/.test(visCss)
+        && /--c-glass-bg:\s*rgba\(255, 255, 255, 0\.62\)/.test(visCss)
+        && /\.btn--primary\s*\{[^}]*background:\s*var\(--c-inverse-bg\)/.test(visCss),
+        `hero 最后生效底色=${lastHeroBg.trim().slice(0, 60)}；可能又变回大块深色，或玻璃令牌没生效`);
+      ok('★★ 玻璃：面板半透明 + backdrop-filter；不支持 / 减弱透明时有降级',
+        /backdrop-filter:\s*var\(--glass-blur\)/.test(visCss)
+        && /@supports not \(\(backdrop-filter:\s*blur\(1px\)\)/.test(visCss)
+        && /prefers-reduced-transparency:\s*reduce/.test(visCss)
+        && /--glass-blur:\s*blur\(\d+px\)/.test(visCss));
+      ok('★ 衬线层级：页面标题 38 / hero 课程名 32 / 倒计时 26 / 行标题 18 / 统计数字 27（待考 42）',
+        /\.page-title\s*\{[^}]*font-size:\s*38px/.test(visCss)
+        && /\.next-up__name\s*\{[^}]*font-size:\s*32px/.test(visCss)
+        && /\.next-up__when\s*\{[^}]*font-size:\s*26px/.test(visCss)
+        && /\.assignment__title\s*\{[^}]*font-size:\s*18px/.test(visCss)
+        && /\.stat__value\s*\{[^}]*font-size:\s*27px/.test(visCss)
+        && /\.stat--lead \.stat__value\s*\{[^}]*font-size:\s*42px/.test(visCss));
+      ok('★ 大块方、小块圆：卡片/列表/hero/弹窗 2–4px，按钮/筛选项仍是胶囊',
+        /--radius-lg:\s*2px/.test(visCss) && /--radius-xl:\s*4px/.test(visCss)
+        && /\.card,\s*\.stats-bar,\s*\.assignment-list,[^{]*\{\s*border-radius:\s*2px/.test(visCss)
+        && /\.btn\s*\{[^}]*border-radius:\s*var\(--radius-pill\)/.test(visCss));
 
-      // ---- 7. 课表：只突出今天的日期表头；课程块不再三样叠加 ----
+      // ---- 7. 课表：墨色圆点里的今天 + 黑白色阶课程块 ----
       const tableVis = await req('GET', '/timetable');
-      ok('★★ 课表：只有今天那一列的表头带 is-today；今天那列背景格子不铺色',
+      ok('★★ 课表：只有今天那列表头带 is-today；日期是墨色圆点里的纸色数字；今天列不铺底色',
         (tableVis.text.match(/week-grid__head is-today/g) || []).length === 1
-        && /\.week-grid__head\.is-today\s*\{[^}]*box-shadow:\s*inset 0 2px 0 var\(--c-primary\)/.test(visCss)
+        && /\.week-grid__head\.is-today \.week-grid__date\s*\{[^}]*border-radius:\s*50%/.test(visCss)
+        && /\.week-grid__head\.is-today \.week-grid__date\s*\{[^}]*background:\s*var\(--c-text\)/.test(visCss)
         && /\.week-grid__cell\.is-today\s*\{\s*background:\s*transparent/.test(visCss));
-      ok('★★ 课程块：保留彩底 + 竖线，节次胶囊拿掉了（不三样叠加）',
+      ok('★★ 课程块：墨色淡底 + 墨竖线，节次胶囊仍拿掉；不再带课程颜色',
         tableVis.text.includes('course-block')
         && !tableVis.text.includes('course-block__range')
-        && !/\.course-block__range\s*\{/.test(visCss)
-        && /\.course-block\s*\{[^}]*border-left:\s*3px solid var\(--block-color/.test(visCss)
-        && /\.course-block\s*\{[^}]*background:\s*color-mix\(in srgb, var\(--block-color/.test(visCss));
+        && /\.course-block\s*\{[^}]*border-left:\s*2px solid var\(--c-text\)/.test(visCss)
+        && /\.course-block\s*\{[^}]*background:\s*color-mix\(in srgb, var\(--c-text\) 6%/.test(visCss)
+        && !/--block-color/.test(tableVis.text));
       ok('★ 课程块悬停只加深底色，不上浮 / 不加阴影',
         !/\.course-block:hover\s*\{[^}]*translateY/.test(visCss)
-        && !/\.course-block:hover\s*\{[^}]*box-shadow/.test(visCss)
-        && !/\.course-block:hover\s*\{[^}]*transform/.test(visCss));
+        && !/\.course-block:hover\s*\{[^}]*box-shadow/.test(visCss));
+      ok('★ 带颜色的课程（API 照旧接受 color）在页面上也是黑白的：没有内联色变量',
+        (await req('GET', '/courses')).text.includes('E2E 视觉-带颜色的课')
+        && !/--card-color|--dot-color/.test((await req('GET', '/courses')).text));
 
-      // ---- 8. 考试提醒写法（上一轮修的）仍在 ----
-      ok('★★ 考试卡片的提醒标签写「当天早上 7 点」，不是「不提醒」',
-        examVis.text.includes('当天早上 7 点') && !examVis.text.includes('不提醒'),
-        'morning 记号被当成非法分钟数了');
+      // ---- 8. 动效没被这一轮改坏 ----
+      ok('★★ 动效仍是 120–220ms：弹窗 200ms 淡入上移、遮罩 160ms、筛选 180ms+160ms、打勾 180ms',
+        /\.modal\s*\{[^}]*animation:\s*modal-in\s+200ms/.test(visCss)
+        && /\.modal-backdrop\s*\{[^}]*animation:\s*modal-backdrop-in\s+160ms/.test(visCss)
+        && /\.filter-tab\s*\{[^}]*transition:[\s\S]{0,260}?background var\(--normal\)/.test(visCss)
+        && /\.filter-tab\.is-active\s*\{[^}]*animation:\s*filter-pill-in\s+160ms/.test(visCss)
+        && /\.sg-check__mark path\s*\{[^}]*transition:\s*stroke-dashoffset\s+180ms/.test(visCss)
+        && !/animation-timeline/.test(visCss));
+      ok('★ 考试提醒标签写「当天早上 7 点」，不是「不提醒」',
+        examVis.text.includes('当天早上 7 点') && !examVis.text.includes('不提醒'));
 
       // 收尾：把视觉验收造的数据删掉
       for (const id of visIds) {
         if (id) await req('DELETE', `/api/assignments/${id}`);
       }
+      if (visCourseId) await req('DELETE', `/api/courses/${visCourseId}`);
     }
   } finally {
     if (server?.child) {

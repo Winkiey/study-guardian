@@ -162,7 +162,7 @@ ${/* 「下一节课」是整个首页的视觉重心：一块深色（浅色模
      课程名 24px、倒计时 22px —— 比上面那条统计条里任何一个普通数字都更醒目。
      深色用的是和主按钮同一套「反色」令牌（--c-inverse-*），深色模式下自动反过来。 */ ''}
 ${nextCourse ? `
-<a class="next-up" href="/timetable" style="--next-up-color:${escapeHtml(nextCourse.courseColor || '#3a63e8')}">
+<a class="next-up" href="/timetable">
   <span class="next-up__bar" aria-hidden="true"></span>
   <span class="next-up__main">
     <span class="next-up__label">${icon('clock', 14)} 下一节课</span>
@@ -233,7 +233,7 @@ function courseTimelineItem(c) {
   const isNow = c.startTime <= nowStr().slice(11, 16) && nowStr().slice(11, 16) <= c.endTime;
   return `<li class="timeline__item${isPast ? ' is-past' : ''}${isNow ? ' is-now' : ''}">
   <span class="timeline__time">${escapeHtml(c.startTime)}</span>
-  <span class="timeline__dot" style="--dot-color:${escapeHtml(c.courseColor || '#3a63e8')}"></span>
+  <span class="timeline__dot" aria-hidden="true"></span>
   <span class="timeline__body">
     <a class="timeline__title" href="/courses/${c.courseId}">${escapeHtml(c.courseName)}</a>
     <span class="timeline__meta">
@@ -259,7 +259,7 @@ function assignmentRow(a) {
   <a class="task__main" href="${base}?highlight=${a.id}">
     <span class="task__title">${escapeHtml(a.title)}</span>
     <span class="task__meta">
-      ${a.course_name ? `<span class="task__course"><span class="dot" style="--dot-color:${escapeHtml(a.course_color || '#3a63e8')}"></span>${escapeHtml(a.course_name)}</span>` : ''}
+      ${a.course_name ? `<span class="task__course">${escapeHtml(a.course_name)}</span>` : ''}
       <span>${escapeHtml(a.dueDistance)}（${escapeHtml(a.due_at ? a.due_at.slice(5, 16) : '')}）</span>
     </span>
   </a>

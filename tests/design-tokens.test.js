@@ -2,12 +2,15 @@
  * 设计令牌的守卫测试。
  *
  * 为什么需要它：颜色是**唯一一种改错了不会报错**的东西。
- * 把 --c-text-3 从 #5d6577 改成 #8f96a3，页面照样渲染、测试照样全绿，
- * 只是小字变得看不清了 —— 而且是在某些底色上才看不清，肉眼抽查很容易漏。
- * 所以这里把两件事钉成断言：
+ * 把 --c-text-3 改浅一点，页面照样渲染、功能测试照样全绿，
+ * 只是日期和教室那些小字变得看不清了 —— 而且只在某些底色上才看不清。
+ * 所以这里把三件事钉成断言：
  *
  *   1. 对比度必须达标（按「它能落到的最差底色」算，不是按白底算）。
- *   2. 全站只有一个品牌色（不许再引入第二个色相做渐变）。
+ *   2. 2026-12 第三轮起全站是**黑白**的：所有颜色令牌都必须是中性灰
+ *      （三通道差 ≤ 12），不许再冒出彩色强调色 / 彩色状态色。
+ *   3. 玻璃与反色面：面板是半透明 + 模糊；浅色模式下大块（玻璃）必须是浅色，
+ *      深色的反色面只留给主按钮这类小块。
  *
  * 这个文件里的色值是从 app.css 里**解析出来的真实值**，不是抄一遍常量 ——
  * 抄常量的话，改了 CSS 而忘了改测试，两边就永远对不上了。
@@ -20,6 +23,8 @@ import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
 const CSS = fs.readFileSync(path.join(root, 'src/web/public/app.css'), 'utf8');
+// 拆规则用：先去掉注释，否则注释里的逗号和文字会粘到选择器上
+const PLAIN = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
 
 // ============================================================
 // 从 CSS 里把令牌抠出来
@@ -78,7 +83,6 @@ function parseColor(input) {
   throw new Error(`看不懂的颜色写法：${s}`);
 }
 
-/** 字符串或已解析对象都收，统一成 { r, g, b, a } */
 function toRgba(x) {
   return typeof x === 'string' ? parseColor(x) : x;
 }
@@ -111,6 +115,14 @@ function textOn(T, textToken, bgToken) {
   return ratio(fg, base);
 }
 
+/** 文字压在「玻璃面」上的对比度：玻璃先叠到页面底上 */
+function textOnGlass(T, textToken, glassToken = 'c-glass-bg', underToken = 'c-bg') {
+  const glass = parseColor(T[glassToken]);
+  const under = parseColor(T[underToken]);
+  const bg = over(glass, under);
+  return ratio(over(T[textToken], bg), bg);
+}
+
 /** 半透明底色叠在另一个底色上，再压文字 */
 function textOnSoft(T, textToken, softToken, underToken) {
   const under = parseColor(T[underToken]);
@@ -128,9 +140,6 @@ const normalize = (n) => `c-${n}`;
 
 describe('深色模式的两份定义不许各写各的', () => {
   test('★ 跟随系统 与 手动切深色 用的是同一套色值', () => {
-    // 这两块是分开维护的（一块在 @media 里，一块在 [data-theme='dark'] 里）。
-    // 不一致的后果很隐蔽：从系统跟随切到手动深色，页面颜色会**变一下**，
-    // 而两边单独看都正常。
     const keys = new Set([...Object.keys(darkByAttr), ...Object.keys(darkByMedia)]);
     const diff = [];
     for (const k of keys) {
@@ -148,29 +157,17 @@ describe('深色模式的两份定义不许各写各的', () => {
 
 describe('令牌引用不许写错名字', () => {
   test('★ var(--c-xxx) 引用的令牌都定义过', () => {
-    // 写错一个名字（--c-text3 少个横杠）不会报错，那一行只是**静默失效**：
-    // 颜色回退成继承值，通常表现为「某处文字突然变黑/变透明」。
-    //
-    // 定义要从**整份文件**里收集，不能只看 :root ——
-    // 像 --stat-accent 这种是组件自己就近定义的局部变量，只看 :root 会误报。
     const defined = new Set();
     for (const m of CSS.matchAll(/(^|[\s{;])(--[\w-]+)\s*:/g)) defined.add(m[2].slice(2));
 
-    // 这些不在 CSS 里定义，而是由模板/JS 用内联 style 传进来的
-    // （课程自定义色就是这条路：style="--dot-color:#3a63e8"）。
-    // 白名单是显式列出来的，不是"凡是没有定义的就放过" ——
-    // 那样这个断言就废了。加了新的内联变量，这里也要加一行。
+    // 这些不在 CSS 里定义，而是由模板/JS 用内联 style 传进来的。
+    // 课程颜色已经不上界面了（--dot-color / --block-color 这些已删掉）。
     const FROM_TEMPLATE = new Set([
-      'dot-color',    // app.js / dashboard.js / assignments.js / materials.js 的课程小圆点
-      'chip-color',   // timetable.js 的课程胶囊
-      'block-color',  // timetable.js 的课程方块（整块的底色由它算出来）
-      'card-color',   // courses.js 的课程卡顶部色条
-      'next-up-color', // dashboard.js「下一节课」卡片左侧那条课程色短条
-      'color',        // 各处通用的"这个元素的颜色"占位
+      'color',        // 完成时粒子（app.js 的 burstConfetti 用 --color 传黑白灰）
       'size', 'delay', 'tx', 'ty', 'rot', // 动画参数（入场位移、旋转、错峰延迟）
-      'now-offset',   // 课表「当前时间线」的纵向位置，由 app.js 按实测行高算出来再 setProperty
-      'pct',          // 课表「正在上课」进度条的宽度百分比：服务端内联渲染一份，之后 app.js 每秒更新
-      'tabbar-cols',  // 底部导航的列数：layout.js 内联在 <nav class="tabbar"> 上（社区下线时导航项会少一个）
+      'now-offset',   // 课表「当前时间线」的纵向位置
+      'pct',          // 课表「正在上课」进度条的宽度百分比
+      'tabbar-cols',  // 底部导航的列数
     ]);
 
     const missing = new Set();
@@ -180,6 +177,11 @@ describe('令牌引用不许写错名字', () => {
       missing.add(m[1]);
     }
     assert.deepEqual([...missing], [], `这些令牌被引用但没有定义：${[...missing].join('、')}`);
+
+    // 课程颜色的内联变量已经全部清掉 —— 谁再写回来，这条会提醒他去更新白名单
+    for (const gone of ['dot-color', 'chip-color', 'block-color', 'card-color', 'next-up-color']) {
+      assert.ok(!CSS.includes(`var(--${gone}`), `CSS 里又出现了课程颜色变量 --${gone} —— 这一版是黑白的`);
+    }
   });
 });
 
@@ -190,8 +192,6 @@ describe('令牌引用不许写错名字', () => {
 for (const [themeName, T] of [['浅色', light], ['深色', darkByAttr]]) {
   describe(`${themeName}模式的对比度`, () => {
     test('★ 正文/说明/三级文字/主色/状态色，压在任何一层底色上都 ≥4.5:1', () => {
-      // 关键在「任何一层」：以前只对着白底算，结果三级文字在白底达标，
-      // 落在灰面板上就不够了 —— 而它恰恰全用在最小的字上。
       const bad = [];
       for (const t of TEXTISH) {
         for (const s of SURFACES) {
@@ -203,8 +203,6 @@ for (const [themeName, T] of [['浅色', light], ['深色', darkByAttr]]) {
     });
 
     test('★ 状态色压在自己的浅色底上（那层底又叠在最深面板上）也 ≥4.5:1', () => {
-      // 徽标就是这个结构：文字色 + 自己 10% 透明的底。
-      // 那层底再叠在灰面板上会变暗一点，是最差的一种组合。
       const bad = [];
       for (const name of ['success', 'warn', 'danger']) {
         const r = textOnSoft(T, normalize(name), normalize(`${name}-soft`), 'c-surface-3');
@@ -213,19 +211,36 @@ for (const [themeName, T] of [['浅色', light], ['深色', darkByAttr]]) {
       assert.deepEqual(bad, [], `状态色压自己浅底时对比度不足：\n${bad.join('\n')}`);
     });
 
-    test('★ 白字压在实心色底上 ≥4.5:1（按钮和徽标都这样用）', () => {
+    test('★ 玻璃面上的文字也要 ≥4.5:1（玻璃先叠在页面底上再算）', () => {
+      const bad = [];
+      for (const t of TEXTISH) {
+        for (const glass of ['c-glass-bg', 'c-glass-bg-strong']) {
+          const r = textOnGlass(T, normalize(t), glass);
+          if (r < 4.5) bad.push(`${t} on ${glass}/bg = ${r.toFixed(2)}`);
+        }
+      }
+      assert.deepEqual(bad, [], `玻璃上的文字对比度不足：\n${bad.join('\n')}`);
+    });
+
+    test('★ 反色面上的字要够清楚（主按钮 / 徽标那块墨）', () => {
+      // 反色面：浅色=墨底纸字，深色=纸底墨字。主按钮、已过期徽标都靠它。
+      const fg = ratio(parseColor(T['c-inverse-fg']), parseColor(T['c-inverse-bg']));
+      const muted = ratio(parseColor(T['c-inverse-muted']), parseColor(T['c-inverse-bg']));
+      assert.ok(fg >= 7, `反色面主文字只有 ${fg.toFixed(2)}:1`);
+      assert.ok(muted >= 4.5, `反色面次要文字只有 ${muted.toFixed(2)}:1`);
+    });
+
+    test('★ 实心语义底（success/warn/danger-solid）压白字 ≥4.5:1', () => {
       const white = { r: 255, g: 255, b: 255, a: 1 };
       const bad = [];
-      for (const name of ['primary-solid', 'primary-solid-dark', 'success-solid', 'warn-solid', 'danger-solid']) {
-        const key = `c-${name}`;
-        if (!T[key]) continue;
-        const r = ratio(white, parseColor(T[key]));
-        if (r < 4.5) bad.push(`${name} ${T[key]} + 白字 = ${r.toFixed(2)}`);
+      for (const name of ['success-solid', 'warn-solid', 'danger-solid']) {
+        const r = ratio(white, parseColor(T[`c-${name}`]));
+        if (r < 4.5) bad.push(`${name} ${T[`c-${name}`]} + 白字 = ${r.toFixed(2)}`);
       }
       assert.deepEqual(bad, [], `白字压不住这些实心底：\n${bad.join('\n')}`);
     });
 
-    test('主色当文字色够清楚（顺带说明它和实心底为什么必须分开）', () => {
+    test('主色当文字色够清楚', () => {
       const worst = SURFACES
         .map((s) => textOn(T, 'c-primary', normalize(s)))
         .reduce((a, b) => Math.min(a, b));
@@ -234,61 +249,185 @@ for (const [themeName, T] of [['浅色', light], ['深色', darkByAttr]]) {
   });
 }
 
-describe('主色 / 实心底的拆分不能被合并', () => {
-  test('★ --c-primary 和 --c-primary-solid 是两个不同的令牌', () => {
-    // 合并成一个的后果：深色模式下主色是**亮**的（要能当文字看），
-    // 拿它当按钮底压白字只有 2.71:1 —— 按钮上的字直接看不清。
-    for (const [name, T] of [['浅色', light], ['深色', darkByAttr]]) {
-      assert.ok(T['c-primary'] && T['c-primary-solid'],
-        `${name}模式缺少 primary 或 primary-solid`);
+// ============================================================
+// 4. 全站黑白：所有颜色令牌必须是中性灰
+// ============================================================
+
+/** 令牌值是不是颜色（hex / rgb / rgba）；shadow / ambient / grain 那些不算 */
+function colorOf(token) {
+  const v = light[token] ?? darkByAttr[token] ?? '';
+  if (/^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(v) || /^rgba?\(/.test(v)) return parseColor(v);
+  return null;
+}
+
+describe('全站是黑白的（第三轮）', () => {
+  test('★★ 所有 --c-* 颜色令牌都接近中性灰（三通道最大差 ≤ 12）', () => {
+    const bad = [];
+    for (const [themeName, T] of [['浅色', light], ['深色', darkByAttr]]) {
+      for (const key of Object.keys(T)) {
+        if (!key.startsWith('c-')) continue;
+        // 阴影 / 环境光 / 纸纹不是「颜色」；但浅色玻璃是白色、玻璃边是白/黑，都算
+        if (/shadow|ambient|grain/.test(key)) continue;
+        const v = T[key];
+        if (!(/^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(v) || /^rgba?\(/.test(v))) continue;
+        const c = parseColor(v);
+        const spread = Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b);
+        if (spread > 12) bad.push(`${themeName} --${key}=${v}（三通道差 ${spread}）`);
+      }
     }
-    assert.notEqual(darkByAttr['c-primary'], darkByAttr['c-primary-solid'],
-      '深色模式下这两个值必须不同：主色要亮（当文字），实心底要深（压白字）');
-    const white = { r: 255, g: 255, b: 255, a: 1 };
-    const r = ratio(white, parseColor(darkByAttr['c-primary']));
-    assert.ok(r < 4.5, '如果深色主色本身就能压白字，这条注释和测试都该重写了');
-  });
-});
-
-// ============================================================
-// 4. 只有一个品牌色
-// ============================================================
-
-describe('全站只有一个品牌色', () => {
-  test('★ 不存在第二个品牌色令牌（比如以前的 --c-accent）', () => {
-    const banned = Object.keys(light).filter((k) => /accent|brand-2|secondary-color/.test(k));
-    assert.deepEqual(banned, [], `又冒出来一个品牌色令牌：${banned.join('、')}`);
+    assert.deepEqual(bad, [], `又出现彩色令牌了（这一版是黑白）：\n${bad.join('\n')}`);
   });
 
-  test('★ 没有「主色 → 另一个色相」的渐变', () => {
-    // 以前有 9 处 linear-gradient(主色, 紫色)。两色相的渐变会让整站看起来
-    // 像通用后台模板，而且按钮/头像/进度条各有一份，改都改不齐。
-    // 这里允许渐变（同色相明度差是可以的），但**一次渐变里只能出现一个语义色**。
+  test('★ 没有彩色渐变：渐变里不出现语义色，环境光也是中性灰', () => {
     const HUES = ['c-primary', 'c-primary-solid', 'c-success', 'c-warn', 'c-danger'];
     const bad = [];
     for (const m of CSS.matchAll(/(linear|radial|conic)-gradient\(([^;]*?)\)\s*[;,]/g)) {
       const body = m[2];
       const used = new Set();
       for (const v of body.matchAll(/var\((--[\w-]+)\)/g)) if (HUES.includes(v[1].slice(2))) used.add(v[1].slice(2));
-      // color-mix 里也可能带语义色
       for (const v of body.matchAll(/color-mix\([^)]*?var\((--[\w-]+)\)/g)) {
         if (HUES.includes(v[1].slice(2))) used.add(v[1].slice(2));
       }
       if (used.size > 1) bad.push(`${m[1]}-gradient 里混了 ${[...used].join(' + ')}`);
     }
     assert.deepEqual(bad, [], `又出现了多色相渐变：\n${bad.join('\n')}`);
+
+    // 环境光（--c-ambient）里的颜色要中性：把其中的 #hex / rgb() 抠出来看通道差
+    for (const [themeName, T] of [['浅色', light], ['深色', darkByAttr]]) {
+      const amb = T['c-ambient'] || '';
+      const colors = [...amb.matchAll(/#[0-9a-f]{6}|rgba?\([^)]+\)/gi)].map((m) => m[0]);
+      assert.ok(colors.length >= 2, `${themeName}模式应该定义了 --c-ambient 环境光`);
+      for (const c of colors) {
+        const parsed = parseColor(c);
+        const spread = Math.max(parsed.r, parsed.g, parsed.b) - Math.min(parsed.r, parsed.g, parsed.b);
+        assert.ok(spread <= 12, `${themeName} --c-ambient 里混了彩色 ${c}`);
+      }
+    }
+  });
+
+  test('★ 没有第二个品牌色令牌（只有墨与纸）', () => {
+    const banned = Object.keys(light).filter((k) => /accent|brand-2|secondary-color|hue/.test(k));
+    assert.deepEqual(banned, [], `又冒出来一个彩色品牌令牌：${banned.join('、')}`);
   });
 });
 
 // ============================================================
-// 5. 动效与焦点
+// 5. 玻璃 / 反色面 / 字体
+// ============================================================
+
+describe('玻璃材质与反色面', () => {
+  test('★★ 玻璃是半透明 + 模糊；浅色模式的大块面板是浅色，不是深色块', () => {
+    for (const [name, T] of [['浅色', light], ['深色', darkByAttr]]) {
+      const g = parseColor(T['c-glass-bg']);
+      const gs = parseColor(T['c-glass-bg-strong']);
+      assert.ok(g.a < 1 && g.a > 0.3, `${name} --c-glass-bg 应该是半透明（现在 a=${g.a}）`);
+      assert.ok(gs.a < 1 && gs.a > g.a, `${name} --c-glass-bg-strong 应该更实一点`);
+      assert.match(T['glass-blur'] || '', /blur\(\d+px\)/, `${name} --glass-blur 应该有模糊半径`);
+    }
+    // 浅色：玻璃叠在纸底上仍然是亮的；深色：玻璃叠在墨底上仍然是暗的
+    const lightGlass = over(light['c-glass-bg'], light['c-bg']);
+    const darkGlass = over(darkByAttr['c-glass-bg'], darkByAttr['c-bg']);
+    assert.ok(luminance(lightGlass) > 0.7, '浅色模式的玻璃面板不够亮 —— 浅色下不该出现大块深色');
+    assert.ok(luminance(darkGlass) < 0.2, '深色模式的玻璃面板不够暗');
+    // 浅色反色面（主按钮 / 徽标）是深底：只允许用在**小块**上
+    assert.ok(luminance(parseColor(light['c-inverse-bg'])) < 0.05, '浅色反色面应该是墨色');
+    assert.ok(luminance(parseColor(darkByAttr['c-inverse-bg'])) > 0.7, '深色反色面应该反过来（纸白）');
+  });
+
+  test('★★ 反色面只给小块用：大块面板（卡片 / 列表 / hero / 弹窗 / 登录卡）不用深色底', () => {
+    // 把整份 CSS 拆成「选择器列表 { 声明 }」的小块（按源码顺序；媒体查询里的也算），
+    // 取某个选择器**最后一条**生效的规则（级联里后来的赢）——
+    // 这是「浅色模式不要大块黑色」的守卫：大块必须是玻璃/浅面，不许是 --c-inverse-bg。
+    const rules = [...PLAIN.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
+      selectors: m[1].split(',').map((s) => s.trim().replace(/\s+/g, ' ')),
+      body: m[2],
+    }));
+    const lastBody = (sel) => {
+      const hits = rules.filter((r) => r.selectors.includes(sel));
+      assert.ok(hits.length, `找不到 ${sel}`);
+      return hits[hits.length - 1].body;
+    };
+    const big = ['.card', '.assignment-list', '.stats-bar', '.next-up', '.week-grid-wrap', '.modal', '.auth-card'];
+    for (const sel of big) {
+      const body = lastBody(sel);
+      assert.ok(!/var\(--c-inverse-bg\)/.test(body), `${sel} 用了深色反色面当底 —— 浅色模式下会出现大块黑色`);
+      assert.match(body, /background:\s*(var\(--c-glass-bg|var\(--c-glass-bg-strong\)|var\(--c-surface\)|#fff)/,
+        `${sel} 应该是玻璃/浅色面板`);
+    }
+    // 主按钮才用反色面；玻璃面板有 backdrop-filter
+    const primary = [...CSS.matchAll(/\.btn--primary\s*\{([^}]*)\}/g)].map((m) => m[1]).join('\n');
+    assert.match(primary, /background:\s*var\(--c-inverse-bg\)/, '主按钮应该用反色面（墨色胶囊）');
+    const glassBlocks = [
+      '.sidebar', '.card', '.stats-bar', '.assignment-list', '.week-grid-wrap', '.next-up',
+      '.modal', '.auth-card', '.toast', '.check-confirm', '.filter-tabs',
+    ];
+    for (const sel of glassBlocks) {
+      const bodies = rules.filter((r) => r.selectors.includes(sel)).map((r) => r.body).join('\n');
+      assert.match(bodies, /backdrop-filter:\s*(var\(--glass-blur\)|blur\()/, `${sel} 应该是玻璃面（缺 backdrop-filter）`);
+    }
+    // 降级：不支持 backdrop-filter / 开了减弱透明时退回不透明底
+    assert.match(CSS, /@supports not \(\(backdrop-filter:\s*blur\(1px\)\)/, '缺少 backdrop-filter 的降级');
+    assert.match(CSS, /prefers-reduced-transparency:\s*reduce/, '缺少「减弱透明」的降级');
+  });
+
+  test('★★ 大块方、小块圆：大面板 2–4px，小控件保留圆弧', () => {
+    assert.ok(parseInt(light['radius-lg'], 10) <= 4, `--radius-lg=${light['radius-lg']}：大块应该几乎直角`);
+    assert.ok(parseInt(light['radius-xl'], 10) <= 4, `--radius-xl=${light['radius-xl']}：大块应该几乎直角`);
+    assert.equal(light['radius-pill'], '999px');
+    for (const sel of ['.btn', '.filter-tab', '.chip', '.badge']) {
+      const body = [...CSS.matchAll(new RegExp(`(?<![\\w-])${sel.replace('.', '\\.')}\\s*\\{([^}]*)\\}`, 'g'))]
+        .map((m) => m[1]).join('\n');
+      assert.match(body, /border-radius:\s*var\(--radius-pill\)/, `${sel} 应该保留胶囊圆角（小块）`);
+    }
+    for (const sel of ['.card', '.assignment-list', '.stats-bar', '.next-up']) {
+      const body = [...CSS.matchAll(new RegExp(`(?<![\\w-])${sel.replace('.', '\\.')}\\s*\\{([^}]*)\\}`, 'g'))]
+        .map((m) => m[1]).join('\n');
+      assert.match(body, /border-radius:\s*(2px|var\(--radius-lg\))/, `${sel} 应该几乎直角（大块）`);
+    }
+    const modal = [...CSS.matchAll(/\.modal\s*\{([^}]*)\}/g)].map((m) => m[1]).join('\n');
+    assert.match(modal, /border-radius:\s*4px/, '弹窗是大块，圆角收到 4px');
+  });
+
+  test('★★ 衬线显示层：自托管 Noto Serif SC，字体文件都在、有许可', () => {
+    assert.match(light['font-display'] || '', /'Noto Serif SC'/, '--font-display 里应该有 Noto Serif SC');
+    assert.ok(!/'Noto Serif SC'/.test(light['font'] || ''), '正文 --font 不该用衬线（小字要清楚）');
+    // 每个 @font-face 的 url 都要对得上磁盘上的文件；且只引用本地的 /static/fonts
+    const faces = [...CSS.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1]);
+    assert.ok(faces.length >= 60, `@font-face 只有 ${faces.length} 个 —— 中文子集是不是没带全？`);
+    for (const f of faces) {
+      assert.match(f, /font-family:\s*'Noto Serif SC'/, '@font-face 里出现了别的字体');
+      assert.match(f, /font-weight:\s*200 900/, '可变字体应该覆盖 200–900（标题用 600 / 700）');
+      assert.match(f, /font-display:\s*swap/, '要 font-display: swap，避免字没下完时标题空白');
+      const url = /url\('([^']+)'\)/.exec(f)?.[1];
+      assert.ok(url && url.startsWith('/static/fonts/noto-serif-sc/'), `@font-face 引用了站外字体：${url}`);
+      const file = path.join(root, 'src', 'web', 'public', url.replace('/static/', '').split('?')[0]);
+      assert.ok(fs.existsSync(file), `字体文件不存在：${url}`);
+      assert.match(f, /unicode-range:/, '每个子集都要有 unicode-range，浏览器才会按需加载');
+    }
+    const license = path.join(root, 'src', 'web', 'public', 'fonts', 'noto-serif-sc', 'OFL.txt');
+    assert.ok(fs.existsSync(license), '缺少 OFL 许可文件（Noto Serif SC 是 OFL 1.1）');
+    // 显示层真的用上了它：标题/行标题/大数字。
+    // 注意：这些选择器可能是「成组声明」里的一项（.page-title, .card__title, … { font-family: … }），
+    // 所以要把选择器列表拆开、按「包含它」来找，而不是只找独占一行的 `.page-title {`。
+    const rules = [...PLAIN.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
+      selectors: m[1].split(',').map((s) => s.trim().replace(/\s+/g, ' ')),
+      body: m[2],
+    }));
+    for (const sel of ['.page-title', '.assignment__title', '.next-up__name', '.stat__value', '.card__title', '.modal__title', '.auth-title']) {
+      const body = rules.filter((r) => r.selectors.includes(sel)).map((r) => r.body).join('\n');
+      assert.match(body, /font-family:\s*var\(--font-display\)/, `${sel} 应该用衬线显示字体`);
+    }
+  });
+});
+
+// ============================================================
+// 6. 动效与焦点
 // ============================================================
 
 describe('减少动态效果与焦点可见性', () => {
   test('★ 有一条全局的 prefers-reduced-motion 兜底（不是只管滚动）', () => {
     const at = CSS.indexOf('@media (prefers-reduced-motion: reduce)');
     assert.notEqual(at, -1, '整份样式表里没有 prefers-reduced-motion');
-    // 找到第一条全局兜底：必须同时约束 animation 和 transition
     const global = [...CSS.matchAll(/@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?)\n\}/g)]
       .map((m) => m[1])
       .find((body) => /animation-duration/.test(body) && /transition-duration/.test(body)
@@ -299,8 +438,6 @@ describe('减少动态效果与焦点可见性', () => {
   });
 
   test('★ 去掉 outline 的地方都补了一个不透明的主色环', () => {
-    // outline: none 之后如果只剩半透明柔光，键盘焦点就等于看不见了
-    // （那层柔光对底色只有 1.4:1 左右，而要求是 3:1）。
     const stripped = [...CSS.matchAll(/outline:\s*none;([^}]*)\}/g)].map((m) => m[1]);
     assert.ok(stripped.length > 0, '没有任何地方去掉 outline？那这条断言已经失效了');
     for (const body of stripped) {

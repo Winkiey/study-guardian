@@ -339,7 +339,7 @@ function feedCard(item) {
     <span class="community-card__title">${escapeHtml(item.title)}</span>
     <span class="community-card__info">
       ${item.course
-      ? `<span class="dot" style="--dot-color:${escapeHtml(item.course.color || '#3a63e8')}"></span>${escapeHtml(item.course.name)} · `
+      ? `${escapeHtml(item.course.name)} · `
       : ''}${escapeHtml(item.updatedAt ? String(item.updatedAt).slice(0, 10) : '')}
     </span>
   </a>

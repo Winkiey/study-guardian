@@ -65,7 +65,7 @@ function courseCard(c) {
 
   const grade = c.gradeSummary;
 
-  return `<article class="course-card" style="--card-color:${escapeHtml(c.color || '#3a63e8')}">
+  return `<article class="course-card">
   <a class="course-card__link" href="/courses/${c.id}">
     <header class="course-card__head">
       <h2 class="course-card__name">${escapeHtml(c.name)}</h2>

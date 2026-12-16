@@ -143,7 +143,7 @@ const ICON_PATHS = (() => {
 function icon(name, size = 18) {
   const path = ICON_PATHS[name] || ICON_PATHS.alert || '';
   return `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none"`
-    + ` stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"`
+    + ` stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"`
     + ` aria-hidden="true">${path}</svg>`;
 }
 
@@ -396,7 +396,7 @@ function sameAmount(a, b) {
  */
 function syncThemeColor(theme) {
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', theme === 'dark' ? '#0e1014' : '#f6f7f8');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#0b0b0c' : '#f1f0ec');
 }
 
 /**
@@ -913,7 +913,7 @@ function paintCheckBox(box, isDone) {
  * 挂在原地的话往左飞的那一半粒子会被卡片边缘切掉。
  */
 function burstConfetti(box) {
-  const colors = ['#4f7cff', '#10a86a', '#e08b00', '#e0453c', '#a855f7', '#0ea5e9'];
+  const colors = ['#161513', '#3a3835', '#6b6760', '#f6f4f0', '#8a867e', '#161513'];
   const count = 16;
 
   const rect = box.getBoundingClientRect();
@@ -1370,10 +1370,6 @@ function initCourses() {
             <label class="field__label">常用教室</label>
             <input class="input" name="classroom" placeholder="例如：之远楼301">
           </div>
-          <div class="field">
-            <label class="field__label">颜色标记</label>
-            <input class="input input--color" name="color" type="color" value="#3a63e8" style="height:38px;padding:4px">
-          </div>
         </div>
         <div class="field">
           <label class="field__label">备注</label>
@@ -1387,7 +1383,7 @@ function initCourses() {
 
     const form = wrapper.querySelector('form');
     if (isEdit) {
-      for (const key of ['name', 'code', 'teacher', 'credits', 'hours', 'category', 'examType', 'classroom', 'color', 'notes']) {
+      for (const key of ['name', 'code', 'teacher', 'credits', 'hours', 'category', 'examType', 'classroom', 'notes']) {
         const el = form.querySelector(`[name=${key}]`);
         if (!el) continue;
         const value = {
@@ -1833,9 +1829,7 @@ function initCourses() {
                    data-course-name="${escapeAttr(c.name)}"
                    data-current-credits="${c.credits === null || c.credits === undefined ? '' : c.credits}">
                 <input type="checkbox" name="pick" aria-label="选择 ${escapeAttr(c.name)}">
-                <span class="batch-row__name" title="${escapeAttr(c.name)}">
-                  <span class="dot" style="--dot-color:${escapeAttr(c.color || '#3a63e8')}"></span>${escapeAttr(c.name)}
-                </span>
+                <span class="batch-row__name" title="${escapeAttr(c.name)}">${escapeAttr(c.name)}</span>
                 <span class="batch-row__current">${c.credits === null || c.credits === undefined ? '—' : escapeAttr(String(c.credits))}</span>
                 <input class="input" name="credits" type="text" inputmode="decimal"
                        placeholder="不改" aria-label="新学分" autocomplete="off">

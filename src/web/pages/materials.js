@@ -242,7 +242,7 @@ function materialRow(m, schoolVerified = true, backQuery = '', communityEnabled 
       <span class="material-row__title" title="${escapeHtml(m.original_name)}">${escapeHtml(m.title)}</span>
       <span class="material-row__meta">
         ${m.course_name
-      ? `<span class="dot" style="--dot-color:${escapeHtml(m.course_color || '#3a63e8')}"></span>${escapeHtml(m.course_name)}`
+      ? `${escapeHtml(m.course_name)}`
       : '未归类'}
         ${/* 这一段在手机上会被 CSS 藏掉（.material-row__meta-extra）：
              屏幕太窄，硬挤成两行反而更难扫。详情页里都有。 */ ''}

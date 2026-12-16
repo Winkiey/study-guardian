@@ -382,10 +382,11 @@ function assignmentCard(a, highlightId) {
     </header>
 
     ${/* 第一眼要读到的两件事：几点开考、在哪考。字号和标题同档、正文色，
-         而不是混在一行小灰字里。 */ ''}
+         而不是混在一行小灰字里。
+         分隔点挂在「考场」前面（CSS ::before），手机上换行时点跟着考场走，
+         不会孤零零留在上一行行尾。 */ ''}
     <p class="assignment__primary">
       <span class="assignment__when">${escapeHtml(when)}</span>
-      <span class="assignment__sep" aria-hidden="true">·</span>
       <span class="assignment__place${a.location ? '' : ' is-tbd'}">${a.location ? icon('pin', 14) : ''}<span>${place}</span></span>
     </p>
 
@@ -406,7 +407,7 @@ function assignmentCard(a, highlightId) {
     <header class="assignment__head">
       <div class="assignment__heading">
         <div class="assignment__eyebrow">
-          ${a.course_name ? `<a class="assignment__course" href="/courses/${a.course_id}"><span class="dot" style="--dot-color:${escapeHtml(a.course_color || '#3a63e8')}"></span>${escapeHtml(a.course_name)}</a>` : '<span class="muted">未关联课程</span>'}
+          ${a.course_name ? `<a class="assignment__course" href="/courses/${a.course_id}">${escapeHtml(a.course_name)}</a>` : '<span class="muted">未关联课程</span>'}
           ${a.priority === 2 ? `<span class="assignment__flag">${icon('flag', 12)}高优先级</span>` : ''}
         </div>
         <h3 class="assignment__title">${escapeHtml(a.title)}</h3>
@@ -415,10 +416,11 @@ function assignmentCard(a, highlightId) {
       </div>
     </header>
 
-    ${/* 作业的主信息是「什么时候截止、还剩多久」——和考试那句同级。 */ ''}
+    ${/* 作业的主信息是「什么时候截止、还剩多久」——和考试那句同级。
+         分隔点挂在倒计时前面（CSS ::before），换行时跟着倒计时走。 */ ''}
     <p class="assignment__primary">
       <span class="assignment__when">${escapeHtml(when)} 截止</span>
-      ${!isDone && a.dueDistance ? `<span class="assignment__sep" aria-hidden="true">·</span><span class="assignment__countdown">${escapeHtml(countdownText(a))}</span>` : ''}
+      ${!isDone && a.dueDistance ? `<span class="assignment__countdown">${escapeHtml(countdownText(a))}</span>` : ''}
     </p>
 
     ${desc ? `<p class="assignment__desc">${desc}</p>` : ''}

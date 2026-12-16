@@ -2,8 +2,14 @@
  * 生成 PWA 图标（PNG）。
  *
  * 为什么要有这个脚本：PWA 的 manifest 需要 PNG 图标，
- * 但我们不想在仓库里塞二进制文件、也不想引入 canvas 之类的库。
- * PNG 的最小实现只需要 zlib + CRC32，几十行就够了。
+ * 但我们不想在仓库里塞二进制源文件、也不想引入 canvas / sharp 之类的库。
+ * 所以这里用纯 Node（zlib + CRC32 + 自己光栅化一条字形轮廓）把图标画出来。
+ *
+ * 造型（2026-12 第三轮）：墨色圆角方块 + 象牙白衬线「守」。
+ *   · 字形取自 Noto Serif SC（OFL，见 src/web/public/fonts/noto-serif-sc/OFL.txt），
+ *     轮廓已经转成 path，存在 GLYPH_PATH 里 —— 不依赖系统里装了什么字体；
+ *   · 同一个造型贯穿：侧栏品牌印记（layout.js 的 brandMark）、登录页、favicon.svg、
+ *     手机主屏图标（本脚本产出）。改造型时三处要一起改（favicon.svg 里有提示）。
  *
  * 用法：node scripts/make-icons.js
  */
@@ -68,7 +74,6 @@ function encodePng(width, height, rgba) {
   ihdr[11] = 0;  // 滤波方法
   ihdr[12] = 0;  // 隔行扫描：无
 
-  // 每行前面加一个滤波类型字节（0 = None）
   const stride = width * 4;
   const raw = Buffer.alloc((stride + 1) * height);
   for (let y = 0; y < height; y += 1) {
@@ -85,149 +90,147 @@ function encodePng(width, height, rgba) {
 }
 
 // ------------------------------------------------------------
-// 画图标：渐变圆角方块 + 一本翻开的书
+// 图标造型：墨底 + 象牙白「守」
 // ------------------------------------------------------------
 
-// ⚠️ 这三个地方必须一起改，否则手机主屏上的图标和站内颜色会对不上：
-//     1. 这里的 COLOR_A / COLOR_B
-//     2. src/web/public/favicon.svg
-//     3. app.css 里的 --c-primary-solid
-//
-// 以前是「亮蓝 → 紫色」两个色相的渐变，跟站内的主色渐变是同一套。
-// 现在全站只留一个靛蓝色相，图标也跟着改成**同一个色相的深浅两档** ——
-// 还是有立体感（图标太平会显得廉价），但不再是两种颜色打架。
-// 两个值压白字分别是 4.96:1 / 8.0:1，书本描边在任何一档上都看得清。
-const COLOR_A = [0x60, 0x62, 0xd8]; // 左上（浅一档的靛蓝）
-const COLOR_B = [0x4a, 0x4c, 0xb8]; // 右下（深一档的靛蓝）
+// 与 layout.js 的 BRAND_MARK_PATH / favicon.svg 是同一份轮廓（Noto Serif SC，U+5B88）
+const GLYPH_PATH = 'M850 680L887 717L955 651Q950 647 940.5 645.5Q931 644 916 643Q897 616 865 583.5Q833 551 806 528L791 536Q803 556 816.5 582Q830 608 842 634.5Q854 661 861 680ZM169 730Q183 676 177.5 636Q172 596 156 570.5Q140 545 121 532Q110 524 97 520Q84 516 73.5 518Q63 520 57 529Q52 541 58 553Q64 565 77 573Q98 585 116 608Q134 631 143.5 662.5Q153 694 150 729ZM873 680L873 650L156 650L156 680ZM448 836Q488 821 512.5 802.5Q537 784 548.5 765.5Q560 747 561.5 731.5Q563 716 557 706Q551 696 540.5 694Q530 692 517 701Q511 733 486.5 769.5Q462 806 436 828ZM850 479Q850 479 858 472.5Q866 466 878.5 456Q891 446 904.5 434.5Q918 423 929 412Q928 404 921.5 400Q915 396 904 396L104 396L95 426L807 426ZM241 343Q299 317 336 288Q373 259 392 231.5Q411 204 416.5 181Q422 158 417 143Q412 128 399.5 124Q387 120 371 131Q364 165 341 203Q318 241 288 275.5Q258 310 229 334ZM701 586Q699 576 691 569.5Q683 563 665 561L665 9Q665 -13 658.5 -30.5Q652 -48 630.5 -59.5Q609 -71 563 -76Q560 -65 554 -55.5Q548 -46 536 -40Q523 -34 495.5 -28.5Q468 -23 426 -19L426 -2Q426 -2 447.5 -3.5Q469 -5 498.5 -7Q528 -9 554 -10.5Q580 -12 590 -12Q608 -12 614.5 -6.5Q621 -1 621 13L621 596Z';
 
-function lerp(a, b, t) {
-  return a + (b - a) * t;
+const BG = [0x16, 0x15, 0x13];   // 墨
+const FG = [0xf6, 0xf4, 0xf0];   // 象牙白（与 favicon / 品牌印记一致）
+const CX = (54.727 + 955) / 2;
+const CY = (836 + -76) / 2;
+const GLYPH_H = 836 - -76;
+const GLYPH_W = 955 - 54.727;
+
+/** 把 GLYPH_PATH 展平成若干条闭合折线（只用到 M / L / Q / Z，坐标是字体单位、y 向上） */
+function flattenGlyph() {
+  const tokens = GLYPH_PATH.match(/[MLQZ]|-?\d*\.?\d+/g) || [];
+  const contours = [];
+  let cur = null;
+  let i = 0;
+  let x = 0;
+  let y = 0;
+  let cmd = '';
+  while (i < tokens.length) {
+    if (/[MLQZ]/.test(tokens[i])) cmd = tokens[i++];
+    if (cmd === 'Z') {
+      if (cur && cur.length) contours.push(cur);
+      cur = null;
+      cmd = '';
+      continue;
+    }
+    if (cmd === 'M') {
+      x = Number(tokens[i++]);
+      y = Number(tokens[i++]);
+      cur = [[x, y]];
+      cmd = 'L';
+    } else if (cmd === 'L') {
+      x = Number(tokens[i++]);
+      y = Number(tokens[i++]);
+      cur.push([x, y]);
+    } else if (cmd === 'Q') {
+      const cx = Number(tokens[i++]);
+      const cy = Number(tokens[i++]);
+      const nx = Number(tokens[i++]);
+      const ny = Number(tokens[i++]);
+      const steps = 10;
+      for (let s = 1; s <= steps; s += 1) {
+        const t = s / steps;
+        const u = 1 - t;
+        cur.push([
+          u * u * x + 2 * u * t * cx + t * t * nx,
+          u * u * y + 2 * u * t * cy + t * t * ny,
+        ]);
+      }
+      x = nx;
+      y = ny;
+    } else {
+      i += 1; // 出现不认识的记号就跳过，别死循环
+    }
+  }
+  if (cur && cur.length) contours.push(cur);
+  return contours;
 }
 
-/** 判断点是否在圆角矩形内 */
-function inRoundedRect(x, y, size, radius) {
-  const r = radius;
-  if (x >= r && x <= size - r) return y >= 0 && y <= size;
-  if (y >= r && y <= size - r) return x >= 0 && x <= size;
+const CONTOURS = flattenGlyph();
 
-  const cx = x < r ? r : size - r;
-  const cy = y < r ? r : size - r;
+/** 把一个点（字体单位）映射到像素坐标 */
+function mapPoint(gx, gy, size, glyphH) {
+  const s = glyphH / GLYPH_H;
+  return [(gx - CX) * s + size / 2, size / 2 - (gy - CY) * s];
+}
+
+// 把字形预先映射到 0..glyphH 的归一化坐标里，之后按图标尺寸缩放即可
+const NORM_CONTOURS = CONTOURS.map((c) => c.map(([gx, gy]) => {
+  const s = 1 / GLYPH_H;
+  return [(gx - CX) * s, -(gy - CY) * s]; // y 翻转成向下，中心在原点
+}));
+
+/** 判断归一化坐标（-0.5..0.5 为字形高）里的点是否在字形内（非零环绕规则） */
+function inGlyph(nx, ny) {
+  let winding = 0;
+  for (const c of NORM_CONTOURS) {
+    for (let i = 0; i < c.length; i += 1) {
+      const [x1, y1] = c[i];
+      const [x2, y2] = c[(i + 1) % c.length];
+      if (y1 <= ny && y2 > ny) {
+        if ((x2 - x1) * (ny - y1) - (nx - x1) * (y2 - y1) > 0) winding += 1;
+      } else if (y1 > ny && y2 <= ny) {
+        if ((x2 - x1) * (ny - y1) - (nx - x1) * (y2 - y1) < 0) winding -= 1;
+      }
+    }
+  }
+  return winding !== 0;
+}
+
+/** 点是否在圆角矩形内（0..size 坐标系） */
+function inRoundedRect(x, y, size, r) {
+  if (r <= 0) return x >= 0 && x <= size && y >= 0 && y <= size;
+  const cx = Math.min(Math.max(x, r), size - r);
+  const cy = Math.min(Math.max(y, r), size - r);
   return (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
 }
 
-/** 用「到线段距离」画粗线（书页轮廓） */
-function distToSegment(px, py, x1, y1, x2, y2) {
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const lenSq = dx * dx + dy * dy;
-  let t = lenSq === 0 ? 0 : ((px - x1) * dx + (py - y1) * dy) / lenSq;
-  t = Math.max(0, Math.min(1, t));
-  const nx = x1 + t * dx;
-  const ny = y1 + t * dy;
-  return Math.hypot(px - nx, py - ny);
-}
-
 /**
- * 渲染图标。
+ * 渲染图标（4×4 超采样抗锯齿）。
  * @param {number} size 边长
- * @param {boolean} maskable 是否做成可遮罩版本（内容缩小、背景铺满）
+ * @param {boolean} maskable 可遮罩版本：满铺墨底、字形缩到安全区
  */
 function renderIcon(size, maskable = false) {
   const rgba = Buffer.alloc(size * size * 4);
-  const scale = size / 64; // 设计稿以 64x64 为基准
-
-  // 可遮罩版本的安全区是中心 80%
-  const inset = maskable ? size * 0.1 : 0;
-  const drawSize = size - inset * 2;
-
-  // 书页轮廓（相对 64x64 设计稿的坐标）
-  const strokeW = 3.2 * scale * (maskable ? 0.82 : 1);
-  const bookTop = 20 * scale;
-  const bookBottom = 46 * scale;
-  const midX = 32 * scale;
-
-  for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) {
-      const idx = (y * size + x) * 4;
-
-      // 局部坐标（用于圆角与图形绘制）
-      const lx = x - inset;
-      const ly = y - inset;
-
-      if (maskable && (lx < 0 || ly < 0 || lx > drawSize || ly > drawSize)) {
-        // 可遮罩版本：圆角外仍是纯色，避免被系统裁切后出现透明边
-        const t = (x + y) / (size * 2);
-        rgba[idx] = lerp(COLOR_A[0], COLOR_B[0], t);
-        rgba[idx + 1] = lerp(COLOR_A[1], COLOR_B[1], t);
-        rgba[idx + 2] = lerp(COLOR_A[2], COLOR_B[2], t);
-        rgba[idx + 3] = 255;
-        continue;
+  const radius = maskable ? 0 : size * 0.219; // 与大图标 rx=14/64 同比例
+  const glyphH = size * (maskable ? 0.40 : 0.54); // 掩码版留出安全区内边距
+  const SS = 4;
+  const samples = SS * SS;
+  for (let py = 0; py < size; py += 1) {
+    for (let px = 0; px < size; px += 1) {
+      let rectHits = 0;
+      let glyphHits = 0;
+      for (let sy = 0; sy < SS; sy += 1) {
+        for (let sx = 0; sx < SS; sx += 1) {
+          const x = px + (sx + 0.5) / SS;
+          const y = py + (sy + 0.5) / SS;
+          if (!inRoundedRect(x, y, size, radius)) continue;
+          rectHits += 1;
+          // 归一化到「字形高 = 1」的坐标再查
+          const nx = (x - size / 2) / glyphH;
+          const ny = (y - size / 2) / glyphH;
+          if (Math.abs(nx) <= 0.55 && Math.abs(ny) <= 0.55 && inGlyph(nx, ny)) glyphHits += 1;
+        }
       }
-
-      const radius = maskable ? 0 : 14 * scale;
-
-      if (!maskable && !inRoundedRect(x, y, size, radius)) {
+      const idx = (py * size + px) * 4;
+      if (rectHits === 0) {
         rgba[idx + 3] = 0;
         continue;
       }
-
-      // 背景渐变（左上 → 右下）
-      const t = (x + y) / (size * 2);
-      let r = lerp(COLOR_A[0], COLOR_B[0], t);
-      let g = lerp(COLOR_A[1], COLOR_B[1], t);
-      let b = lerp(COLOR_A[2], COLOR_B[2], t);
-
-      // 画书：两条竖线 + 两条斜线 + 中缝 + 顶部圆点
-      const lines = [
-        // 左页：左上 → 左下（竖）
-        [18 * scale, bookTop, 18 * scale, bookBottom],
-        // 右页：右上 → 右下
-        [46 * scale, bookTop, 46 * scale, bookBottom],
-        // 左页顶部斜线
-        [18 * scale, bookTop, midX - 1 * scale, bookTop + 3 * scale],
-        // 右页顶部斜线
-        [46 * scale, bookTop, midX + 1 * scale, bookTop + 3 * scale],
-        // 底部
-        [18 * scale, bookBottom, midX - 1 * scale, bookBottom - 2 * scale],
-        [46 * scale, bookBottom, midX + 1 * scale, bookBottom - 2 * scale],
-        // 中缝
-        [midX, bookTop + 3 * scale, midX, bookBottom - 1 * scale],
-      ];
-
-      let minDist = Infinity;
-      for (const [x1, y1, x2, y2] of lines) {
-        minDist = Math.min(minDist, distToSegment(lx, ly, x1, y1, x2, y2));
-      }
-
-      // 抗锯齿：距离小于线宽为实心，边缘做一点羽化
-      const half = strokeW / 2;
-      let alpha = 0;
-      if (minDist <= half - 0.5) alpha = 1;
-      else if (minDist < half + 0.5) alpha = (half + 0.5 - minDist);
-
-      if (alpha > 0) {
-        r = lerp(r, 255, alpha);
-        g = lerp(g, 255, alpha);
-        b = lerp(b, 255, alpha);
-      }
-
-      // 顶部小圆点（代表提醒）
-      const dotDist = Math.hypot(lx - midX, ly - 12 * scale);
-      const dotR = 2.6 * scale;
-      if (dotDist < dotR + 0.5) {
-        const dotAlpha = dotDist <= dotR - 0.5 ? 1 : Math.max(0, dotR + 0.5 - dotDist);
-        r = lerp(r, 255, dotAlpha);
-        g = lerp(g, 255, dotAlpha);
-        b = lerp(b, 255, dotAlpha);
-      }
-
-      rgba[idx] = Math.round(r);
-      rgba[idx + 1] = Math.round(g);
-      rgba[idx + 2] = Math.round(b);
-      rgba[idx + 3] = 255;
+      const fg = glyphHits / rectHits;
+      rgba[idx] = Math.round(BG[0] * (1 - fg) + FG[0] * fg);
+      rgba[idx + 1] = Math.round(BG[1] * (1 - fg) + FG[1] * fg);
+      rgba[idx + 2] = Math.round(BG[2] * (1 - fg) + FG[2] * fg);
+      rgba[idx + 3] = Math.round((rectHits / samples) * 255);
     }
   }
-
   return encodePng(size, size, rgba);
 }
 

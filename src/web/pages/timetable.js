@@ -355,7 +355,7 @@ ${card({
         <div class="day-row__body">
           ${d.items.length
             ? d.items.map((o) => `
-              <a class="course-chip" href="/courses/${o.courseId}" style="--chip-color:${escapeHtml(o.courseColor || '#3a63e8')}">
+              <a class="course-chip" href="/courses/${o.courseId}">
                 <span class="course-chip__time">${escapeHtml(o.startTime)}-${escapeHtml(o.endTime)}</span>
                 <span class="course-chip__name">${escapeHtml(o.courseName)}</span>
                 ${o.location ? `<span class="course-chip__place">${escapeHtml(o.location)}</span>` : ''}
@@ -381,7 +381,7 @@ ${overridesCard({ allOverrides, viewWeek, ovError })}
       <tbody>
         ${summarizeWeek(occurrences, courses).map((row) => `
           <tr>
-            <td><a href="/courses/${row.id}"><span class="dot" style="--dot-color:${escapeHtml(row.color || '#3a63e8')}"></span> ${escapeHtml(row.name)}</a></td>
+            <td><a href="/courses/${row.id}">${escapeHtml(row.name)}</a></td>
             <td>${escapeHtml(row.teacher || '—')}</td>
             <td>${row.credits ?? '—'}</td>
             <td>${row.count} 节</td>
@@ -539,7 +539,7 @@ function courseBlock(block, currentHm, today) {
   return `<a class="course-block${isNow ? ' is-now' : ''}${o.moved ? ' is-moved' : ''}"
      href="/courses/${o.courseId}"
      data-date="${escapeHtml(o.date)}"
-     style="grid-row:${block.startRow + 2} / span ${block.rowSpan};grid-column:${block.column + 2};--block-color:${escapeHtml(o.courseColor || '#3a63e8')}"
+     style="grid-row:${block.startRow + 2} / span ${block.rowSpan};grid-column:${block.column + 2}"
      title="${escapeHtml(tooltip)}">
   <span class="course-block__name">${escapeHtml(o.courseName)}</span>
   ${/* 节次胶囊拿掉了：彩底 + 竖线 + 胶囊三样叠一起，块里就没有安静的地方。

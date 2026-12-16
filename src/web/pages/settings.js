@@ -17,7 +17,7 @@
 
 import { escapeHtml } from '../../lib/http.js';
 import { PASSWORD_MIN_LENGTH } from '../../lib/auth.js';
-import { icon, pageHeader, card, emptyState, badge, field } from '../layout.js';
+import { icon, pageHeader, card, emptyState, badge, field, brandMark } from '../layout.js';
 import { SETTING_DEFS } from '../../lib/settings.js';
 import { humanSize } from '../../lib/files.js';
 import { humanizeOffset, todayStr } from '../../lib/datetime.js';
@@ -819,7 +819,7 @@ export function loginPage({
 <div class="auth-shell">
   <div class="auth-card">
     <div class="auth-brand">
-      <span class="brand__mark">${icon('book', 24)}</span>
+      <span class="brand__mark">${brandMark(46)}</span>
       <h1 class="auth-title">学习守护</h1>
       <p class="auth-sub">课程表 · 课件预览 · 作业 DDL 提醒</p>
     </div>
