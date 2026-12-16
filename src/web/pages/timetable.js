@@ -317,7 +317,9 @@ ${usingPeriodRows
       <div class="week-grid__time" style="grid-row:${r + 2};grid-column:1"
            title="${escapeHtml(row.start)} - ${escapeHtml(row.end)}">
         ${escapeHtml(row.label)}
-        ${usingPeriodRows ? `<span class="week-grid__timerange">${escapeHtml(row.start)}</span>` : ''}
+        ${/* 写**时间段**而不是只写开始时间：只写 08:00 会让人以为这一节到 08:00 就结束
+              （或者看不出它有多长）。整格下那一行小字就是这节的起止。 */ ''}
+        ${usingPeriodRows ? `<span class="week-grid__timerange">${escapeHtml(row.start)}-${escapeHtml(row.end)}</span>` : ''}
       </div>`).join('')}
 
     <!-- 背景格子（不可点击，只负责画网格线和高亮今天） -->

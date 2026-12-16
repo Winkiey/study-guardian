@@ -4464,8 +4464,15 @@ async function run() {
     ok('课表左上角标注为「节次」',
       ttDefault.text.includes('week-grid__corner') && ttDefault.text.includes('>节次</div>'),
       '左上角标签不对');
-    ok('节次行下面补了开始时间',
-      ttDefault.text.includes('week-grid__timerange'));
+    ok('★★ 节次行下面写的是**时间段**（08:00-08:45），不是只写开始时间',
+      /week-grid__timerange">08:00-08:45</.test(ttDefault.text),
+      '节次行下面没显示完整的开始-结束时间；只写 08:00 会让人以为这一节到 08:00 就结束');
+    // 左边这一列得装得下「08:00-08:45」：列太窄 + 允许折行会变成两行小字，
+    // 看着像两个时间点而不是一段。
+    const ttCss = (await req('GET', '/static/app.css')).text;
+    const timeColPx = Number(/\.week-grid\s*\{[^}]*grid-template-columns:\s*(\d+)px/.exec(ttCss)?.[1]);
+    ok('★★ 左侧时间列够宽（装得下 12 个字符的时间段）', timeColPx >= 76, `实际 ${timeColPx}px`);
+    ok('★ 时间段那行不折行', /\.week-grid__timerange\s*\{[^}]*white-space:\s*nowrap/.test(ttCss));
     ok('时间对齐时，两节连上的课在网格里占 2 行',
       /grid-row:\d+ \/ span 2/.test(ttDefault.text),
       '没找到 span 2 的课程块');
