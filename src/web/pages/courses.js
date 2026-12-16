@@ -118,7 +118,7 @@ ${pageHeader({
       <button type="button" class="btn btn--danger-ghost btn--sm" data-delete-course="${course.id}" data-course-name="${escapeHtml(course.name)}">${icon('trash', 16)}<span>删除</span></button>`,
   })}
 
-<section class="stat-grid stat-grid--4">
+<section class="stats-bar" aria-label="课程信息">
   <div class="stat">
     <span class="stat__label">教师</span>
     <span class="stat__value stat__value--text">${escapeHtml(course.teacher || '未填写')}</span>
@@ -134,9 +134,9 @@ ${pageHeader({
     <span class="stat__value stat__value--text">${escapeHtml(course.exam_type || '未填写')}</span>
     ${course.category ? `<span class="stat__hint">${escapeHtml(course.category)}</span>` : ''}
   </div>
-  <div class="stat ${grade.scoredRate !== null ? 'stat--primary' : ''}">
+  <div class="stat">
     <span class="stat__label">已出分作业的得分率</span>
-    <span class="stat__value">${grade.scoredRate !== null ? grade.scoredRate : '暂无成绩'}</span>
+    <span class="stat__value stat__value--text">${grade.scoredRate !== null ? grade.scoredRate : '暂无成绩'}</span>
     <span class="stat__hint">${grade.hasItems
       ? `已出分权重 ${grade.baseWeight}%，已得 ${grade.earnedPoints} 分`
       : '还没设置成绩构成'}</span>
@@ -247,7 +247,7 @@ ${pageHeader({
 ${card({
     title: `课件资料（${materials.length}）`,
     actions: `<a class="link" href="/materials?courseId=${course.id}">全部 ${icon('chevronRight', 14)}</a>
-              <a class="btn btn--primary btn--sm" href="/materials?upload=1&courseId=${course.id}">${icon('upload', 15)}<span>上传</span></a>`,
+              <a class="btn btn--outline btn--sm" href="/materials?upload=1&courseId=${course.id}">${icon('upload', 15)}<span>上传</span></a>`,
     body: materials.length
       ? `<ul class="material-list">${materials.slice(0, 8).map(materialRow).join('')}</ul>`
       : `<p class="muted">这门课还没有上传资料。<a href="/materials?upload=1&courseId=${course.id}">上传课件 →</a></p>`,
@@ -256,7 +256,7 @@ ${card({
 ${card({
     title: `作业（${assignments.length}）`,
     actions: `<a class="link" href="/assignments?courseId=${course.id}">全部 ${icon('chevronRight', 14)}</a>
-              <a class="btn btn--primary btn--sm" href="/assignments?new=1&courseId=${course.id}">${icon('plus', 15)}<span>新建</span></a>`,
+              <a class="btn btn--outline btn--sm" href="/assignments?new=1&courseId=${course.id}">${icon('plus', 15)}<span>新建</span></a>`,
     body: assignments.length
       ? `<ul class="task-list">${assignments.map(assignmentRow).join('')}</ul>`
       : `<p class="muted">这门课还没有登记作业。<a href="/assignments?new=1&courseId=${course.id}">新建作业 →</a></p>`,
@@ -266,7 +266,7 @@ ${/* 考试和作业分开列（和 /assignments、/exams 两个页面一致）�
 ${exams.length ? card({
     title: `考试（${exams.length}）`,
     actions: `<a class="link" href="/exams?courseId=${course.id}">全部 ${icon('chevronRight', 14)}</a>
-              <a class="btn btn--primary btn--sm" href="/exams?new=1&courseId=${course.id}">${icon('plus', 15)}<span>新建</span></a>`,
+              <a class="btn btn--outline btn--sm" href="/exams?new=1&courseId=${course.id}">${icon('plus', 15)}<span>新建</span></a>`,
     body: `<ul class="task-list">${exams.map(assignmentRow).join('')}</ul>`,
   }) : ''}
 
@@ -292,7 +292,12 @@ function materialRow(m) {
 }
 
 function assignmentRow(a) {
-  const tone = a.isOverdue ? 'danger' : a.urgency === 'urgent' ? 'warn' : 'neutral';
+  const tone = a.isOverdue ? 'danger'
+    : a.urgency === 'urgent' ? 'warn'
+      : a.urgency === 'soon' ? 'primary' : 'neutral';
+  // 和作业 / 考试页同一条规则：正常的条目不挂徽标，彩色徽标只留给
+  // 已过期 / 紧急 / 临近；「已完成」是带勾的文字。
+  const showUrgency = ['overdue', 'urgent', 'soon'].includes(a.urgency);
   const isDone = a.status === 'done';
   // 考试和作业现在是两个页面：这里点进去要落到对应的那一页
   const base = a.isExam ? '/exams' : '/assignments';
@@ -302,9 +307,9 @@ function assignmentRow(a) {
     <span class="task__title${isDone ? ' is-done' : ''}">${escapeHtml(a.title)}</span>
     <span class="task__meta">${a.isExam ? '开考 ' : ''}${escapeHtml(a.dueLabel)} · ${escapeHtml(a.dueDistance)}</span>
   </a>
-  ${/* 两个徽标都渲染、靠 hidden 切换：勾选完成时由 app.js 的 paintCheckBox
-       立刻换成「已完成」三个字（同一个逻辑也用在作业页的卡片上）。 */ ''}
-  <span class="badge badge--${tone} task__state" data-urgency-badge${isDone ? ' hidden' : ''}>${escapeHtml(URGENCY_LABELS[a.urgency] || '')}</span>
-  <span class="badge badge--success task__state" data-done-badge${isDone ? '' : ' hidden'}>已完成</span>
+  ${/* 两个状态都渲染、靠 hidden 切换：勾选完成时由 app.js 的 paintCheckBox
+       立刻换成「已完成」三个字（同一个逻辑也用在作业页的列表行上）。 */ ''}
+  ${showUrgency ? `<span class="badge badge--${tone} task__state" data-urgency-badge${isDone ? ' hidden' : ''}>${escapeHtml(URGENCY_LABELS[a.urgency] || '')}</span>` : ''}
+  <span class="done-mark" data-done-badge${isDone ? '' : ' hidden'}>已完成</span>
 </li>`;
 }

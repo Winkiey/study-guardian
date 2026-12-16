@@ -341,6 +341,8 @@ ${usingPeriodRows
 
 ${card({
     title: '每天安排',
+    // flush：让「每天安排」也变成一块连续列表（行间发丝线），和作业/考试列表同一套语言
+    flush: true,
     body: `<div class="day-list">
     ${days.map((d) => `
       <div class="day-row${d.date === today ? ' is-today' : ''}">
@@ -540,8 +542,9 @@ function courseBlock(block, currentHm, today) {
      style="grid-row:${block.startRow + 2} / span ${block.rowSpan};grid-column:${block.column + 2};--block-color:${escapeHtml(o.courseColor || '#3a63e8')}"
      title="${escapeHtml(tooltip)}">
   <span class="course-block__name">${escapeHtml(o.courseName)}</span>
+  ${/* 节次胶囊拿掉了：彩底 + 竖线 + 胶囊三样叠一起，块里就没有安静的地方。
+       占哪几节由左边时间列和跨行高度表达，悬浮提示里也还带着（rangeLabel）。 */ ''}
   <span class="course-block__meta">${escapeHtml(o.startTime)}-${escapeHtml(o.endTime)}</span>
-  ${block.rangeLabel ? `<span class="course-block__range">${escapeHtml(block.rangeLabel)}</span>` : ''}
   ${o.location ? `<span class="course-block__place">${escapeHtml(o.location)}</span>` : ''}
   ${o.moved ? '<span class="course-block__flag">调课</span>' : ''}
 </a>`;

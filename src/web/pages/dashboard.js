@@ -6,7 +6,7 @@
  */
 
 import { escapeHtml } from '../../lib/http.js';
-import { icon, pageHeader, card, emptyState, statTile, timeTag } from '../layout.js';
+import { icon, pageHeader, card, emptyState, statsBar, timeTag } from '../layout.js';
 
 /**
  * 「待办」那张卡的副标题。
@@ -130,49 +130,56 @@ ${/* 新同学现在什么都还没有。给他看几个 0 和两张「没有数
      只会让人觉得「这站是空的」；所以这一段整体不渲染，位置让给上面那张引导卡。
      一旦导入了课程（courseCount > 0），这里立刻恢复正常。 */ ''}
 ${isNewcomer ? '' : `
-${/* 只留三个数字。原来有四个（今日课程 / 待办作业 / 资料 / 已完成作业），
-     四个一样大的数字排在一起，等于没有重点 —— 眼睛不知道先看哪个。
-     去掉的是「资料」：它是资料库的总量，不是"今天要做什么"，
-     想看的话侧栏点一下就进去了。留下的三个都直接对应一个动作。 */ ''}
-<section class="stat-grid stat-grid--3">
-  ${statTile({
-    label: '今日课程',
-    value: todayCourses.length,
-    hint: todayCourses.length ? `第一节 ${todayCourses[0].startTime}` : '今天没课',
-    tone: todayCourses.length ? 'primary' : 'default',
-    href: '/timetable',
-  })}
-  ${statTile({
-    // ⚠️ 标签从「待办作业」改成「待办」：这个数字**包含考试**，
-    //    还写「待办作业」就是错的（一场考试被算进"作业"里）。
-    label: '待办',
-    value: stats.pending,
-    hint: todoHint(stats),
-    tone: stats.overdue > 0 ? 'danger' : (stats.dueToday > 0 ? 'warn' : 'default'),
-    href: '/assignments',
-  })}
-  ${statTile({
-    label: '已完成作业',
-    value: stats.done,
-    hint: '累计',
-    href: '/assignments?status=done',
-  })}
-</section>
+${/* 三个数字合成一条统计条（同考试/作业页的规则）：一个白面 + 三条发丝线。
+     原来三个一样大的数字并排放着，等于没有重点；现在「待办」是主数字，
+     零值退成三级灰。 */ ''}
+${statsBar([
+    {
+      label: '今日课程',
+      value: todayCourses.length,
+      hint: todayCourses.length ? `第一节 ${todayCourses[0].startTime}` : '今天没课',
+      href: '/timetable',
+    },
+    {
+      // ⚠️ 标签从「待办作业」改成「待办」：这个数字**包含考试**，
+      //    还写「待办作业」就是错的（一场考试被算进"作业"里）。
+      label: '待办',
+      value: stats.pending,
+      hint: todoHint(stats),
+      tone: stats.overdue > 0 ? 'danger' : (stats.dueToday > 0 ? 'warn' : 'default'),
+      href: '/assignments',
+      lead: true,
+    },
+    {
+      label: '已完成作业',
+      value: stats.done,
+      hint: '累计',
+      href: '/assignments?status=done',
+    },
+  ], { label: '今日概览' })}
 
+${/* 「下一节课」是整个首页的视觉重心：一块深色（浅色模式下近黑）的横幅，
+     课程名 24px、倒计时 22px —— 比上面那条统计条里任何一个普通数字都更醒目。
+     深色用的是和主按钮同一套「反色」令牌（--c-inverse-*），深色模式下自动反过来。 */ ''}
 ${nextCourse ? `
-<div class="next-up" style="--next-up-color:${escapeHtml(nextCourse.courseColor || '#3a63e8')}">
-  <div class="next-up__label">${icon('clock', 16)} 下一节课</div>
-  <div class="next-up__main">
+<a class="next-up" href="/timetable" style="--next-up-color:${escapeHtml(nextCourse.courseColor || '#3a63e8')}">
+  <span class="next-up__bar" aria-hidden="true"></span>
+  <span class="next-up__main">
+    <span class="next-up__label">${icon('clock', 14)} 下一节课</span>
     <span class="next-up__name">${escapeHtml(nextCourse.courseName)}</span>
-    <span class="next-up__meta">${escapeHtml(weekdayCn(nextCourse.weekday))} ${escapeHtml(nextCourse.startTime)}-${escapeHtml(nextCourse.endTime)}${nextCourse.location ? ` · ${escapeHtml(nextCourse.location)}` : ''}</span>
-  </div>
-  <div class="next-up__when">${escapeHtml(humanizeDistance(`${nextCourse.date} ${nextCourse.startTime}`))}</div>
-</div>` : ''}
+    <span class="next-up__meta">${escapeHtml(weekdayCn(nextCourse.weekday))} ${escapeHtml(nextCourse.startTime)}–${escapeHtml(nextCourse.endTime)}${nextCourse.location ? ` · ${escapeHtml(nextCourse.location)}` : ''}</span>
+  </span>
+  <span class="next-up__side">
+    <span class="next-up__when">${escapeHtml(humanizeDistance(`${nextCourse.date} ${nextCourse.startTime}`))}</span>
+    <span class="next-up__go">查看课表 ${icon('chevronRight', 14)}</span>
+  </span>
+</a>` : ''}
 
 <div class="grid grid--2">
   ${card({
     title: '今日课程',
     actions: `<a class="link" href="/timetable">查看完整课表 ${icon('chevronRight', 14)}</a>`,
+    flush: todayCourses.length > 0,
     body: todayCourses.length
       ? `<ul class="timeline">${todayCourses.map(courseTimelineItem).join('')}</ul>`
       : emptyState({
@@ -186,13 +193,15 @@ ${nextCourse ? `
   ${card({
     title: '待办作业',
     actions: `<a class="link" href="/assignments">全部作业 ${icon('chevronRight', 14)}</a>`,
+    flush: assignments.length > 0,
     body: assignments.length
       ? `<ul class="task-list">${assignments.slice(0, 6).map(assignmentRow).join('')}</ul>`
       : emptyState({
         icon: 'check',
         title: '没有待办作业',
         description: '新建作业后可以设置截止时间，到点会推送到你手机。',
-        action: '<a class="btn btn--primary btn--sm" href="/assignments?new=1">新建作业</a>',
+        // 卡片里的操作也用次级按钮：主色留给页面右上角那个「新建作业」
+        action: '<a class="btn btn--outline btn--sm" href="/assignments?new=1">新建作业</a>',
       }),
   })}
 </div>
@@ -241,17 +250,20 @@ function assignmentRow(a) {
   const tone = a.urgency === 'overdue' ? 'danger'
     : a.urgency === 'urgent' ? 'warn'
       : a.urgency === 'soon' ? 'primary' : 'neutral';
+  // 和作业/考试页同一条规则：正常的条目**不挂徽标**，彩色徽标只留给
+  // 已过期 / 紧急 / 临近 —— 每行都顶一个「正常」只是噪音。
+  const showBadge = ['overdue', 'urgent', 'soon'].includes(a.urgency);
   // 作业和考试是两个页面：点进去要落到各自那一页
   const base = a.isExam ? '/exams' : '/assignments';
   return `<li class="task">
   <a class="task__main" href="${base}?highlight=${a.id}">
     <span class="task__title">${escapeHtml(a.title)}</span>
     <span class="task__meta">
-      ${a.course_name ? `<span class="dot" style="--dot-color:${escapeHtml(a.course_color || '#3a63e8')}"></span>${escapeHtml(a.course_name)} · ` : ''}
-      ${escapeHtml(a.dueDistance)}（${escapeHtml(a.due_at ? a.due_at.slice(5, 16) : '')}）
+      ${a.course_name ? `<span class="task__course"><span class="dot" style="--dot-color:${escapeHtml(a.course_color || '#3a63e8')}"></span>${escapeHtml(a.course_name)}</span>` : ''}
+      <span>${escapeHtml(a.dueDistance)}（${escapeHtml(a.due_at ? a.due_at.slice(5, 16) : '')}）</span>
     </span>
   </a>
-  <span class="badge badge--${tone}">${escapeHtml(URGENCY_LABELS[a.urgency] || '')}</span>
+  ${showBadge ? `<span class="badge badge--${tone}">${escapeHtml(URGENCY_LABELS[a.urgency] || '')}</span>` : ''}
 </li>`;
 }
 

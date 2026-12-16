@@ -173,6 +173,24 @@ export function formatDateTimeCn(value) {
 }
 
 /**
+ * 「第一眼」用的短时间：'12 月 28 日 09:00'；跨年时带上年份 '2027 年 1 月 5 日 08:00'。
+ *
+ * 为什么不直接用 formatDateTimeCn（'12月28日 09:00'）：
+ * 考试/作业列表里这一行是「几点开考、在哪考 / 什么时候截止」的主信息，
+ * 数字和中文之间留一点空更好扫读；也不写完整年份 —— 同年的事写 2026
+ * 只会让这一行变长，跨年了才需要写。
+ */
+export function formatShortDateTime(value, { from } = {}) {
+  const d = parseLocal(value);
+  if (!d) return '';
+  const hasTime = /\d{2}:\d{2}/.test(String(value));
+  const base = parseLocal(from || nowStr()) || new Date();
+  const yearPart = d.getFullYear() === base.getFullYear() ? '' : `${d.getFullYear()} 年 `;
+  const datePart = `${yearPart}${d.getMonth() + 1} 月 ${d.getDate()} 日`;
+  return hasTime ? `${datePart} ${pad2(d.getHours())}:${pad2(d.getMinutes())}` : datePart;
+}
+
+/**
  * 把时间差变成人话：'3 天后'、'2 小时 15 分后'、'已过期 1 天'、'刚刚'
  * @param {string} target 目标时间
  * @param {string} [from] 基准时间，默认现在

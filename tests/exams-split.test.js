@@ -49,6 +49,19 @@ after(() => {
   fs.rmSync(DATA_DIR, { recursive: true, force: true });
 });
 
+/**
+ * 相对「现在」生成一个时间戳（'YYYY-MM-DD HH:MM'）。
+ *
+ * 以前这里写的是 2027-01-01 这种固定日期：测试跑到那天之后，
+ * 作业会悄悄变成「已过期」，紧急度徽标的断言就跟着时灵时不灵。
+ * 现在统一按「现在 + N 天」算 —— 页面上的「临近 / 紧急 / 正常」是真实算出来的。
+ */
+function futureStamp(days, hm = '23:59') {
+  const d = new Date(Date.now() + days * 86_400_000);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${hm}`;
+}
+
 /** 建一个账号 + 一门课 + 两条作业 + 一场考试 */
 function seed() {
   const username = `ex${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
@@ -57,10 +70,11 @@ function seed() {
     name: '拆分测试学期', startDate: '2026-09-07', weekCount: 18, isActive: true,
   });
   const cid = courses.createCourse(u.id, { name: '拆分测试课', termId: tid });
-  assignmentsLib.createAssignment(u.id, { title: '拆分测试作业一', dueAt: '2027-01-01 23:59', courseId: cid });
-  assignmentsLib.createAssignment(u.id, { title: '拆分测试作业二', dueAt: '2027-01-02 23:59', courseId: cid });
+  // 两条作业都在 3 天内截止（临近）—— 这样它们有彩色徽标可查，也不受测试日期影响
+  assignmentsLib.createAssignment(u.id, { title: '拆分测试作业一', dueAt: futureStamp(3), courseId: cid });
+  assignmentsLib.createAssignment(u.id, { title: '拆分测试作业二', dueAt: futureStamp(2), courseId: cid });
   assignmentsLib.createAssignment(u.id, {
-    title: '拆分测试考试一', kind: 'exam', dueAt: '2027-01-10 09:00', courseId: cid,
+    title: '拆分测试考试一', kind: 'exam', dueAt: futureStamp(10, '09:00'), courseId: cid,
     location: '之远楼 301', examFormat: '闭卷', examScope: '第 1-8 章',
   });
   return { userId: u.id, termId: tid, courseId: cid };
@@ -159,28 +173,42 @@ describe('★★ 页面：作业页只有作业、考试页只有考试', () => 
   });
 
   test('★★ 完成状态用文字表达（不只靠划线和变灰），而且徽标是「先渲染、靠 hidden 切换」', () => {
-    // 待办视图：卡片里已经带了一个隐藏的「已完成」徽标 —— 勾选完成时
+    // 待办视图：列表行里已经带了一个隐藏的「已完成」标记 —— 勾选完成时
     // app.js 的 paintCheckBox 把它亮出来（同一帧），不用等刷新。
     const pending = assignmentsPages.assignmentsPage(pageArgs('homework')).body;
     assert.match(pending, /data-done-badge hidden>已完成/,
-      '待办卡片里没有隐藏的「已完成」徽标 —— 勾选后状态文字没法即时出现');
-    assert.ok(!/data-done-badge>已完成/.test(pending), '待办卡片不该把「已完成」露出来');
+      '待办行里没有隐藏的「已完成」文字 —— 勾选后状态文字没法即时出现');
+    assert.ok(!/data-done-badge>已完成/.test(pending), '待办行不该把「已完成」露出来');
 
-    // 造一条已完成的作业，看「全部」视图里的样子
+    // 造一条已完成的作业（1 天后截止 → 本来会是「紧急」），看「全部」视图里的样子
     const doneId = assignmentsLib.createAssignment(userId, {
-      title: '拆分测试已完成作业', dueAt: '2027-01-03 23:59', status: 'done',
+      title: '拆分测试已完成作业', dueAt: futureStamp(1), status: 'done',
     });
     const all = assignmentsPages.assignmentsPage(pageArgs('homework', { status: 'all', includeDone: true })).body;
     const card = (all.match(new RegExp(`<article[^>]*data-assignment="${doneId}"[\\s\\S]*?</article>`)) || [''])[0];
     assert.ok(card, '（前提）「全部」视图里找得到那张已完成的卡片');
-    assert.match(card, /data-done-badge>已完成/, '已完成的卡片上必须有「已完成」三个字');
-    assert.ok(!/data-done-badge hidden/.test(card), '已完成的卡片上徽标不该是隐藏的');
+    assert.match(card, /data-done-badge>已完成/, '已完成的行上必须有「已完成」三个字');
+    assert.ok(!/data-done-badge hidden/.test(card), '已完成的行上文字不该是隐藏的');
     assert.match(card, /data-urgency-badge hidden/,
       '已完成之后不该再显示「已过期/紧急」这类紧急度徽标（那是给没做完的事看的）');
-    // 待办卡片相反：紧急度可见、已完成隐藏
+    // 待办行相反：紧急度可见、已完成隐藏
     const pendingCard = (pending.match(/<article[^>]*data-assignment="\d+"[\s\S]*?<\/article>/) || [''])[0];
-    assert.ok(pendingCard, '（前提）待办视图里找得到卡片');
-    assert.match(pendingCard, /data-urgency-badge>/, '待办卡片应该显示紧急度徽标');
+    assert.ok(pendingCard, '（前提）待办视图里找得到列表行');
+    assert.match(pendingCard, /data-urgency-badge>/, '临近的待办行应该显示紧急度徽标');
+  });
+
+  test('★★ 「正常」不挂徽标（彩色徽标只留给临近 / 紧急 / 已过期）', () => {
+    // 考试在 10 天后 → 紧急度是「正常」：行上不该出现任何紧急度徽标，
+    // 也不该出现「正常」三个字（每场考试都顶一个「正常」只是噪音）。
+    const examBody = assignmentsPages.examsPage(pageArgs('exam')).body;
+    const examRow = (examBody.match(/<article[^>]*data-assignment="\d+"[\s\S]*?<\/article>/) || [''])[0];
+    assert.ok(examRow, '（前提）考试页里找得到列表行');
+    assert.ok(!/data-urgency-badge/.test(examRow), '「正常」的考试不该挂紧急度徽标');
+    assert.ok(!/badge--/.test(examRow), '这场考试没有临近/异常，不该出现彩色徽标');
+    // 对照：临近的作业行上有「临近」徽标
+    const hwBody = assignmentsPages.assignmentsPage(pageArgs('homework')).body;
+    assert.match(hwBody, /badge--primary assignment__state" data-urgency-badge>临近</,
+      '临近的作业行应该带「临近」徽标');
   });
 
   test('★ 考试提醒标签写「当天早上 7 点」，而不是把 morning 记号当成非法分钟数显示成「不提醒」', () => {

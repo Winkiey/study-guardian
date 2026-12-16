@@ -107,6 +107,10 @@ const ICON_PATHS = {
   exam: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M9 14l2 2 4-4"/>',
   // 社区（ENABLE_COMMUNITY 打开时导航会用到它）
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 21a6.5 6.5 0 0 1 13 0"/><path d="M16.5 5.2a3.5 3.5 0 0 1 0 6.6"/><path d="M18 14.5a6.5 6.5 0 0 1 3.5 6.5"/>',
+  // 考场：一个地图定位针
+  pin: '<path d="M12 21s7-5.4 7-11a7 7 0 1 0-14 0c0 5.6 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  // 高优先级：一面小旗
+  flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
 };
 
 /**
@@ -461,14 +465,38 @@ export function card({ title, actions = '', body, className = '', flush = false 
 </section>`;
 }
 
-/** 统计小卡 */
-export function statTile({ label, value, hint = '', tone = 'default', href = '' }) {
-  const inner = `<span class="stat__label">${escapeHtml(label)}</span>
-    <span class="stat__value">${escapeHtml(String(value))}</span>
-    ${hint ? `<span class="stat__hint">${escapeHtml(hint)}</span>` : ''}`;
-  return href
-    ? `<a class="stat stat--${tone}" href="${href}">${inner}</a>`
-    : `<div class="stat stat--${tone}">${inner}</div>`;
+/**
+ * 统计条：一组数字共用**一个表面**，中间用发丝线分隔。
+ *
+ * 为什么不再是一排各自带边框的统计卡：四张一样大的卡并排放着时，
+ * 「待考 7」和两个「0」几乎同权 —— 眼睛不知道该看哪个。
+ * 现在：
+ *   · 合成一条连续的条（一个白面 + 三条发丝线），整体是个"读数区"；
+ *   · 主数字（待考 / 待办）用 lead：字号明显大一号、字重 700，是这组里唯一的主角；
+ *   · 值为 0 的自动加 is-zero：数字退成三级灰、字重降下来（零就是没情况，不该抢戏）；
+ *   · 有数值的「已过期 / 今天截止 / 今天开考」才给数字上状态色，零值一律不染色。
+ *
+ * @param {Array<{label:string,value:number|string,hint?:string,tone?:string,lead?:boolean,href?:string,text?:boolean,zero?:boolean}>} items
+ * @param {{label?:string}} [opts] aria-label
+ */
+export function statsBar(items, { label = '统计' } = {}) {
+  const cells = items.map((it) => {
+    const value = String(it.value ?? '');
+    const zero = it.zero ?? (Number(it.value) === 0);
+    const cls = ['stat'];
+    if (it.lead) cls.push('stat--lead');
+    if (it.tone && it.tone !== 'default') cls.push(`stat--${it.tone}`);
+    if (zero) cls.push('is-zero');
+    // ⚠️ label 和 value 两个 span 必须**紧挨着**：端到端用
+    //    /待考合计<\/span><span class="stat__value">(\d+)</ 定位主数字，中间多一个换行就匹配不到了。
+    const inner = `<span class="stat__label">${escapeHtml(it.label)}</span>`
+      + `<span class="stat__value${it.text ? ' stat__value--text' : ''}">${escapeHtml(value)}</span>`
+      + (it.hint ? `<span class="stat__hint">${escapeHtml(it.hint)}</span>` : '');
+    return it.href
+      ? `<a class="${cls.join(' ')}" href="${escapeHtml(it.href)}">${inner}</a>`
+      : `<div class="${cls.join(' ')}">${inner}</div>`;
+  }).join('');
+  return `<section class="stats-bar${items.length === 3 ? ' stats-bar--3' : ''}" aria-label="${escapeHtml(label)}">${cells}</section>`;
 }
 
 /** 表单字段 */

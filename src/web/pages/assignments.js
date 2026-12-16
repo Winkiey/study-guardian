@@ -1,13 +1,28 @@
 /**
- * 作业页。
+ * 作业页（/assignments）与考试页（/exams）。
  *
- * 设计上强调「一眼看出先做哪个」：按紧急程度分组，
- * 每项直接显示 DDL 距离现在多久，以及已经安排了几次提醒。
+ * 2026-12 视觉重做后，这两页共用同一套「列表表面」语言：
+ *   · 统计条（statsBar）：四个数字共用一个白面 + 三条发丝线；待办/待考最大，
+ *     零值退成三级灰 —— 不再是一排同权的小卡；
+ *   · 列表：一整块连续表面（.assignment-list），行与行之间只有 1px 发丝线，
+ *     不再是一张张又高又空的独立卡片；分组标题变成表面里的窄带（.list-band）；
+ *   · 每行的信息顺序（作业 / 考试各一套，但层级规则相同）：
+ *       1. 标题：作业是作业名；**考试是课程名**（「高等数学（上）期末考试」
+ *          拆成 高等数学（上） + 期末考试，不在标题里把课程名念两遍）；
+ *       2. 第一眼主信息（.assignment__primary）：考试是「12 月 28 日 09:00 · 之远楼 301」，
+ *          作业是「12 月 17 日 23:59 截止 · 22 小时 49 分后」—— 字号和标题同档、正文色；
+ *       3. 次要信息（.assignment__meta）：倒计时、形式、范围；提醒是一行小灰字；
+ *       4. 状态：彩色徽标只留给「已过期 / 紧急 / 临近」；「正常」不挂徽标；
+ *          「已完成」是带勾的绿色文字，靠 hidden 和勾选框同帧切换。
+ *
+ * 交互、接口、分组规则、勾选流程都没动；`data-*` 钩子与按钮文案保持原样。
  */
 
 import { escapeHtml } from '../../lib/http.js';
-import { icon, pageHeader, card, emptyState, badge, assignmentCheck } from '../layout.js';
-import { humanizeOffset } from '../../lib/datetime.js';
+import {
+  icon, pageHeader, card, emptyState, assignmentCheck, statsBar,
+} from '../layout.js';
+import { humanizeOffset, formatShortDateTime } from '../../lib/datetime.js';
 import { URGENCY_LABELS, STATUS_LABELS } from '../../lib/assignments.js';
 import { channelCatalog } from '../../lib/notify/index.js';
 
@@ -45,9 +60,41 @@ export function assignmentsPage({
 
   // 这一页只有**作业** —— 考试搬到了独立页面 /exams（见文件末尾的 examsPage）。
   // 「待办」视图里完成的作业会从列表消失。告诉前端这件事，
-  // 它才知道打勾之后该把整张卡片做退场动画，而不是让它原地变灰。
+  // 它才知道打勾之后该把整行做退场动画，而不是让它原地变灰。
   // 让服务端说了算，比前端去猜当前是哪个筛选页可靠。
   const hidesDone = filters.status !== 'done' && filters.status !== 'all';
+
+  const bands = GROUP_META.map((meta) => {
+    const list = grouped[meta.key] || [];
+    if (!list.length) return '';
+    return `<div class="list-band" id="group-${meta.key}">
+      <h2 class="list-band__title">${escapeHtml(meta.title)}</h2>
+      <span class="list-band__count">${list.length}</span>
+      ${meta.hint ? `<span class="list-band__hint">${escapeHtml(meta.hint)}</span>` : ''}
+    </div>
+    ${list.map((a) => assignmentCard(a, highlightId)).join('')}`;
+  }).join('');
+
+  const isEmpty = !bands;
+  const emptyCopy = filters.status === 'overdue'
+    ? {
+      title: '没有逾期的作业',
+      description: '很好，手上的作业都还没到截止时间。',
+      action: `<a class="btn btn--outline" href="/assignments">${icon('chevronRight', 15)}<span>看全部待办</span></a>`,
+    }
+    : filters.status === 'done'
+      ? {
+        title: '还没有已完成的作业',
+        description: '做完一项就点左边那个勾选框，它会出现在这里。',
+        action: `<a class="btn btn--outline" href="/assignments?status=all">${icon('chevronRight', 15)}<span>看全部作业</span></a>`,
+      }
+      : {
+        title: '当前没有待办作业',
+        description: '新建作业时填上截止时间，并选好提前多久提醒，到点会自动推送到你手机。',
+        // 空态里的按钮用**次级按钮**（描边）：一页只留右上角那个主色按钮，
+        // 否则同一屏里两个实心 CTA 会互相抢。
+        action: `<button type="button" class="btn btn--outline" data-new-assignment>${icon('plus', 17)}<span>新建作业</span></button>`,
+      };
 
   const body = `
 ${pageHeader({
@@ -60,16 +107,12 @@ ${pageHeader({
     actions: `<button type="button" class="btn btn--primary" data-new-assignment>${icon('plus', 17)}<span>新建作业</span></button>`,
   })}
 
-<section class="stat-grid stat-grid--4">
-  <div class="stat ${stats.overdue > 0 ? 'stat--danger' : ''}">
-    <span class="stat__label">已过期</span><span class="stat__value">${stats.overdue}</span>
-  </div>
-  <div class="stat ${stats.dueToday > 0 ? 'stat--warn' : ''}">
-    <span class="stat__label">今天截止</span><span class="stat__value">${stats.dueToday}</span>
-  </div>
-  <div class="stat"><span class="stat__label">待办合计</span><span class="stat__value">${stats.pending}</span></div>
-  <div class="stat"><span class="stat__label">已完成</span><span class="stat__value">${stats.done}</span></div>
-</section>
+${statsBar([
+    { label: '已过期', value: stats.overdue, tone: 'danger' },
+    { label: '今天截止', value: stats.dueToday, tone: 'warn' },
+    { label: '待办合计', value: stats.pending, lead: true },
+    { label: '已完成', value: stats.done },
+  ], { label: '作业统计' })}
 
 <div class="toolbar">
   <div class="filter-tabs">
@@ -90,39 +133,21 @@ ${pageHeader({
     </select>
   </form>` : ''}
   <div class="toolbar__spacer"></div>
-  ${channels.length === 0
-      ? `<a class="badge badge--warn" href="/settings#notify">${icon('alert', 14)} 未配置提醒渠道</a>`
-      : `<span class="muted small">提醒将发送到：${channels.map((c) => escapeHtml(c.name)).join('、')}</span>`}
+  ${channelNote(channels)}
 </div>
 
-${activeCount === 0 && filters.status !== 'done' && filters.status !== 'all'
+${isEmpty
       ? emptyState({
         // 这一处直接挂在页面 h1 下面，标题层级要接 h2（默认的 h3 会跳级）
         level: 2,
-        icon: 'check',
-        // 空状态的文案要跟着当前筛选变：在「已逾期」这一页说
-        // 「当前没有待办作业」是答非所问 —— 用户明明有作业，只是都没过期。
-        title: filters.status === 'overdue' ? '没有逾期的作业' : '当前没有待办作业',
-        description: filters.status === 'overdue'
-          ? '很好，手上的作业都还没到截止时间。'
-          : '新建作业时填上截止时间，并选好提前多久提醒，到点会自动推送到你手机。',
-        action: filters.status === 'overdue'
-          ? `<a class="btn btn--outline" href="/assignments">${icon('chevronRight', 15)}<span>看全部待办</span></a>`
-          : `<button type="button" class="btn btn--primary" data-new-assignment>${icon('plus', 17)}<span>新建作业</span></button>`,
+        icon: filters.status === 'overdue' ? 'check' : 'folder',
+        title: emptyCopy.title,
+        description: emptyCopy.description,
+        action: emptyCopy.action,
       })
-      : `${GROUP_META.map((meta) => {
-        const list = grouped[meta.key] || [];
-        if (!list.length) return '';
-        return `<section class="group" id="group-${meta.key}">
-    <div class="group__head">
-      <h2 class="group__title">${escapeHtml(meta.title)} <span class="group__count">${list.length}</span></h2>
-      ${meta.hint ? `<span class="muted small">${escapeHtml(meta.hint)}</span>` : ''}
-    </div>
-    <div class="assignment-list"${hidesDone ? ' data-hides-done="1"' : ''}>
-      ${list.map((a) => assignmentCard(a, highlightId)).join('')}
-    </div>
-  </section>`;
-      }).join('')}`}
+      : `<div class="assignment-list"${hidesDone ? ' data-hides-done="1"' : ''}>
+  ${bands}
+</div>`}
 
 ${renderAssignmentForm({ courses, channels, defaultOffsets })}
 `;
@@ -156,25 +181,40 @@ export function examsPage({
   );
   const pending = Number(stats.pendingExams ?? activeCount);
 
+  const isEmpty = exams.length === 0;
+  const emptyCopy = filters.status === 'overdue'
+    ? {
+      title: '没有过期的考试',
+      description: '手上的考试都还没到开考时间。',
+      action: `<a class="btn btn--outline" href="/exams">${icon('chevronRight', 15)}<span>看全部待考</span></a>`,
+    }
+    : filters.status === 'done'
+      ? {
+        title: '还没有已完成的考试',
+        description: '考完一场就点左边那个勾选框，它会出现在这里。',
+        action: `<a class="btn btn--outline" href="/exams?status=all">${icon('chevronRight', 15)}<span>看全部考试</span></a>`,
+      }
+      : {
+        title: '当前没有要考的试',
+        description: '新建考试时填上开考时间和考场，会提前一周、提前一天、当天早上 7 点提醒你。',
+        action: `<button type="button" class="btn btn--outline" data-new-assignment data-kind="exam">${icon('plus', 17)}<span>新建考试</span></button>`,
+      };
+
   const body = `
 ${pageHeader({
     title: '考试',
     subtitle: filters.status === 'overdue'
-      ? `${activeCount} 场已过期${filters.courseId ? '（已按课程筛选）' : ''}`
-      : `共 ${pending} 场考试待考${filters.courseId ? '（已按课程筛选）' : ''}`,
+      ? `${activeCount} 场已过期 · 按开考时间排${filters.courseId ? '（已按课程筛选）' : ''}`
+      : `共 ${pending} 场考试待考 · 按开考时间排${filters.courseId ? '（已按课程筛选）' : ''}`,
     actions: `<button type="button" class="btn btn--primary" data-new-assignment data-kind="exam">${icon('plus', 17)}<span>新建考试</span></button>`,
   })}
 
-<section class="stat-grid stat-grid--4">
-  <div class="stat ${stats.overdue > 0 ? 'stat--danger' : ''}">
-    <span class="stat__label">已过期</span><span class="stat__value">${stats.overdue}</span>
-  </div>
-  <div class="stat ${stats.dueToday > 0 ? 'stat--warn' : ''}">
-    <span class="stat__label">今天开考</span><span class="stat__value">${stats.dueToday}</span>
-  </div>
-  <div class="stat"><span class="stat__label">待考合计</span><span class="stat__value">${pending}</span></div>
-  <div class="stat"><span class="stat__label">已完成</span><span class="stat__value">${stats.done}</span></div>
-</section>
+${statsBar([
+    { label: '已过期', value: stats.overdue, tone: 'danger' },
+    { label: '今天开考', value: stats.dueToday, tone: 'warn' },
+    { label: '待考合计', value: pending, lead: true },
+    { label: '已完成', value: stats.done },
+  ], { label: '考试统计' })}
 
 <div class="toolbar">
   <div class="filter-tabs">
@@ -192,32 +232,22 @@ ${pageHeader({
     </select>
   </form>` : ''}
   <div class="toolbar__spacer"></div>
-  ${channels.length === 0
-      ? `<a class="badge badge--warn" href="/settings#notify">${icon('alert', 14)} 未配置提醒渠道</a>`
-      : `<span class="muted small">提醒将发送到：${channels.map((c) => escapeHtml(c.name)).join('、')}</span>`}
+  ${channelNote(channels)}
 </div>
 
-${activeCount === 0 && filters.status !== 'done' && filters.status !== 'all'
+${isEmpty
       ? emptyState({
         level: 2,
         icon: 'exam',
-        title: filters.status === 'overdue' ? '没有过期的考试' : '当前没有要考的试',
-        description: filters.status === 'overdue'
-          ? '手上的考试都还没到开考时间。'
-          : '新建考试时填上开考时间和考场，会提前一周、提前一天、当天早上 7 点提醒你。',
-        action: filters.status === 'overdue'
-          ? `<a class="btn btn--outline" href="/exams">${icon('chevronRight', 15)}<span>看全部待考</span></a>`
-          : `<button type="button" class="btn btn--primary" data-new-assignment data-kind="exam">${icon('plus', 17)}<span>新建考试</span></button>`,
+        title: emptyCopy.title,
+        description: emptyCopy.description,
+        action: emptyCopy.action,
       })
       : `<section class="group group--exam" id="group-exam">
-    <div class="group__head">
-      <h2 class="group__title">考试 <span class="group__count">${exams.length}</span></h2>
-      <span class="muted small">按开考时间排</span>
-    </div>
-    <div class="assignment-list"${hidesDone ? ' data-hides-done="1"' : ''}>
-      ${exams.map((a) => assignmentCard(a, highlightId)).join('')}
-    </div>
-  </section>`}
+  <div class="assignment-list"${hidesDone ? ' data-hides-done="1"' : ''}>
+    ${exams.map((a) => assignmentCard(a, highlightId)).join('')}
+  </div>
+</section>`}
 
 ${renderAssignmentForm({ courses, channels, defaultOffsets })}
 `;
@@ -225,19 +255,114 @@ ${renderAssignmentForm({ courses, channels, defaultOffsets })}
   return { title: '考试', active: 'exams', body };
 }
 
+/**
+ * 工具栏右侧那行小字。
+ * 以前是一个「未配置提醒渠道」的黄色徽标 —— 提醒渠道没配是常态，不是异常，
+ * 挂个彩色徽标反而比页面上的正事还抢眼；现在是一行安静的文字链接。
+ */
+function channelNote(channels) {
+  return channels.length === 0
+    ? `<a class="channel-hint" href="/settings#notify">${icon('bell', 14)}<span>未配置提醒渠道</span></a>`
+    : `<span class="muted small">提醒将发送到：${channels.map((c) => escapeHtml(c.name)).join('、')}</span>`;
+}
+
+/**
+ * 考试标题拆成「课程名（主）+ 考次（次）」。
+ *
+ * 用户要求：**课程名是标题**。数据里考试标题常常就是「高等数学（上）期末考试」，
+ * 直接整句当标题的话，课程名和考次挤在同一行，等于把课程名念了两遍。
+ * 所以：
+ *   · 有课程名 → 主标题 = 课程名；若考试标题以课程名开头，剩下的部分（「期末考试」）
+ *     作为副标题跟在后面；否则考试标题整句作为副标题；
+ *   · 没有关联课程 → 主标题 = 考试标题（没有课程名可用）。
+ */
+export function examHeading(a) {
+  const title = String(a.title || '').trim();
+  const course = String(a.course_name || '').trim();
+  if (!course) return { main: title, sub: '' };
+  if (!title || title === course) return { main: course, sub: '' };
+  if (title.startsWith(course)) {
+    const rest = title.slice(course.length).replace(/^[\s·:：\-—]+/, '');
+    if (rest) return { main: course, sub: rest };
+  }
+  return { main: course, sub: title };
+}
+
+/** 'morning' 是「当天早上 7 点」这个记号（考试专用），不是分钟数 */
+const offsetLabel = (token) => (token === 'morning' ? '当天早上 7 点' : humanizeOffset(token));
+
+/** 提醒用一行小灰字写出来：「提前 7 天 · 提前 1 天 · 当天早上 7 点」（不再是一串胶囊） */
+function reminderText(offsets) {
+  const list = offsets || [];
+  if (!list.length) return '';
+  const labels = list.slice(0, 5).map(offsetLabel);
+  if (list.length > 5) labels.push(`+${list.length - 5}`);
+  return labels.join(' · ');
+}
+
+/**
+ * 倒计时文案。
+ * humanizeDistance 给的是「8 小时 1 分前」——接在「12 月 16 日 18:00 截止」后面读作
+ * 「截止 · 8 小时 1 分前」有点绕；过期了就直接说「已过 8 小时 1 分」。
+ */
+function countdownText(a) {
+  const t = String(a.dueDistance || '');
+  if (!t) return '';
+  if (a.isOverdue && t.endsWith('前')) return `已过 ${t.slice(0, -1)}`;
+  return t;
+}
+
 function assignmentCard(a, highlightId) {
   const isDone = a.status === 'done';
+  const isExam = Boolean(a.isExam);
+  // 彩色徽标只留给「临近 / 紧急 / 已过期」；「正常」不挂徽标 ——
+  // 每张卡都顶着一个「正常」，它就不再是信息，只是噪音。
+  const showUrgency = ['overdue', 'urgent', 'soon'].includes(a.urgency);
   const tone = a.isOverdue ? 'danger'
     : a.urgency === 'urgent' ? 'warn'
       : a.urgency === 'soon' ? 'primary' : 'neutral';
-
   const offsets = a.offsetsList || [];
-  // 'morning' 是「当天早上 7 点」这个记号（考试专用），不是分钟数 ——
-  // humanizeOffset 拿到它会因为 Number('morning') 是 NaN 而显示成「不提醒」，
-  // 正好说反了（卡上明明写着 提前 7 天 / 提前 1 天）。所以这里先认这个记号。
-  const offsetLabel = (token) => (token === 'morning' ? '当天早上 7 点' : humanizeOffset(token));
+  const reminder = reminderText(offsets);
+  const highlight = String(highlightId) === String(a.id);
+  const when = formatShortDateTime(a.due_at);
+  const desc = a.description
+    ? `${escapeHtml(a.description.slice(0, 200))}${a.description.length > 200 ? '…' : ''}`
+    : '';
 
-  return `<article class="assignment${isDone ? ' is-done' : ''}${String(highlightId) === String(a.id) ? ' is-highlight' : ''}"
+  // 「紧急程度」和「已完成」两个状态**都渲染在 HTML 里，靠 hidden 切换**：
+  // 标记完成时由 app.js 的 paintCheckBox 立刻把前者藏起来、把后者亮出来，
+  // 不用等页面刷新 —— 勾选框和「已完成」这三个字是同一帧变的。
+  // 颜色只负责强调，状态必须靠文字读得出来（色弱、黑白打印也一样）。
+  const badges = `
+        ${showUrgency ? `<span class="badge badge--${tone} assignment__state" data-urgency-badge${isDone ? ' hidden' : ''}>${escapeHtml(URGENCY_LABELS[a.urgency] || '')}</span>` : ''}
+        <span class="done-mark" data-done-badge${isDone ? '' : ' hidden'}>已完成${icon('check', 13)}</span>`;
+
+  const actions = `
+      <div class="assignment__actions">
+        <button type="button" class="btn btn--ghost btn--sm" data-edit-assignment="${a.id}">${icon('edit', 15)}<span>编辑</span></button>
+        <button type="button" class="btn btn--ghost btn--sm btn--icon" data-delete-assignment="${a.id}" data-title="${escapeHtml(a.title)}" title="删除">${icon('trash', 15)}</button>
+      </div>`;
+
+  const foot = `
+    <div class="assignment__foot">
+      ${reminder
+      ? `<span class="reminder-tags" title="这些时间点会推送提醒到你的手机">${icon('bell', 13)}<span>${escapeHtml(reminder)}</span></span>`
+      : '<span class="muted small">未设置提醒</span>'}
+      ${a.material_title ? `<span class="meta-item">${icon('folder', 13)} ${escapeHtml(a.material_title)}</span>` : ''}
+      ${actions}
+    </div>`;
+
+  if (isExam) {
+    const { main, sub } = examHeading(a);
+    // 次要信息用「间距」分隔而不是圆点：手机上换行时不会在行尾挂一个孤零零的「·」
+    const metaParts = [
+      !isDone && a.dueDistance ? `<span class="assignment__countdown">${escapeHtml(countdownText(a))}</span>` : '',
+      a.exam_format ? `<span>${escapeHtml(a.exam_format)}</span>` : '',
+      a.exam_scope ? `<span>范围：${escapeHtml(a.exam_scope)}</span>` : '',
+    ].filter(Boolean);
+    const meta = metaParts.join('');
+    const place = a.location ? escapeHtml(a.location) : '考场待定';
+    return `<article class="assignment assignment--exam${isDone ? ' is-done' : ''}${highlight ? ' is-highlight' : ''}"
      id="assignment-${a.id}" data-assignment="${a.id}">
   <div class="assignment__left">
     ${assignmentCheck({ id: a.id, status: a.status, title: a.title })}
@@ -245,47 +370,59 @@ function assignmentCard(a, highlightId) {
 
   <div class="assignment__body">
     <header class="assignment__head">
-      <h3 class="assignment__title">${escapeHtml(a.title)}</h3>
-      <div class="assignment__badges">
-        ${/* 「紧急程度」和「已完成」两个徽标**都渲染在 HTML 里，靠 hidden 切换**：
-             标记完成时由 app.js 的 paintCheckBox 立刻把前者藏起来、把后者亮出来，
-             不用等页面刷新 —— 勾选框和「已完成」这三个字是同一帧变的。
-             之前「状态、进度、得分」那个字段删掉了，但**完成与否的文字**
-             必须留着：划线和变灰是颜色/线条，色弱、黑白打印或扫一眼都不够可靠。
-             ⚠️ 「进行中」这类手动状态仍然不显示（用户明确说没必要）。 */ ''}
-        ${a.priority === 2 ? badge('高优先级', 'danger') : ''}
-        <span class="badge badge--${tone} assignment__state" data-urgency-badge${isDone ? ' hidden' : ''}>${escapeHtml(URGENCY_LABELS[a.urgency] || '')}</span>
-        <span class="badge badge--success assignment__state" data-done-badge${isDone ? '' : ' hidden'}>已完成</span>
+      <div class="assignment__heading">
+        <div class="assignment__eyebrow">
+          <span class="assignment__kind">考试</span>
+          ${a.priority === 2 ? `<span class="assignment__flag">${icon('flag', 12)}高优先级</span>` : ''}
+        </div>
+        <h3 class="assignment__title">${escapeHtml(main)}${sub ? `<span class="assignment__title-sub">${escapeHtml(sub)}</span>` : ''}</h3>
+      </div>
+      <div class="assignment__badges">${badges}
       </div>
     </header>
 
-    <div class="assignment__meta">
-      ${a.course_name ? `<a class="meta-item" href="/courses/${a.course_id}"><span class="dot" style="--dot-color:${escapeHtml(a.course_color || '#3a63e8')}"></span>${escapeHtml(a.course_name)}</a>` : '<span class="meta-item muted">未关联课程</span>'}
-      ${/* 考试说「开考」，作业说「截止」—— 同一个时间点对考生的意思完全不同 */ ''}
-      <span class="meta-item">${icon('clock', 14)} ${escapeHtml(a.isExam ? '开考 ' : '')}${escapeHtml(a.dueLabel)}</span>
-      ${!isDone && a.dueDistance ? `<span class="meta-item ${a.isOverdue ? 'text-danger' : ''}">${escapeHtml(a.dueDistance)}</span>` : ''}
-      ${/* 考生最在意的三件事，直接摆在卡片上，不用点开 */ ''}
-      ${a.isExam && a.location ? `<span class="meta-item">${icon('user', 14)} ${escapeHtml(a.location)}</span>` : ''}
-      ${a.isExam && a.exam_format ? `<span class="meta-item">${escapeHtml(a.exam_format)}</span>` : ''}
-      ${a.isExam && a.exam_scope ? `<span class="meta-item muted">范围：${escapeHtml(a.exam_scope)}</span>` : ''}
-    </div>
+    ${/* 第一眼要读到的两件事：几点开考、在哪考。字号和标题同档、正文色，
+         而不是混在一行小灰字里。 */ ''}
+    <p class="assignment__primary">
+      <span class="assignment__when">${escapeHtml(when)}</span>
+      <span class="assignment__sep" aria-hidden="true">·</span>
+      <span class="assignment__place${a.location ? '' : ' is-tbd'}">${a.location ? icon('pin', 14) : ''}<span>${place}</span></span>
+    </p>
 
-    ${a.description ? `<p class="assignment__desc">${escapeHtml(a.description.slice(0, 200))}${a.description.length > 200 ? '…' : ''}</p>` : ''}
+    ${meta ? `<p class="assignment__meta">${meta}</p>` : ''}
+    ${desc ? `<p class="assignment__desc">${desc}</p>` : ''}
+    ${foot}
+  </div>
+</article>`;
+  }
 
-    <div class="assignment__foot">
-      ${offsets.length
-      ? `<span class="reminder-tags" title="这些时间点会推送提醒到你的手机">
-          ${icon('bell', 14)}
-          ${offsets.slice(0, 4).map((o) => `<span class="reminder-tag">${escapeHtml(offsetLabel(o))}</span>`).join('')}
-          ${offsets.length > 4 ? `<span class="reminder-tag">+${offsets.length - 4}</span>` : ''}
-        </span>`
-      : '<span class="muted small">未设置提醒</span>'}
-      ${a.material_title ? `<span class="meta-item">${icon('folder', 14)} ${escapeHtml(a.material_title)}</span>` : ''}
-      <div class="assignment__actions">
-        <button type="button" class="btn btn--ghost btn--sm" data-edit-assignment="${a.id}">${icon('edit', 15)}<span>编辑</span></button>
-        <button type="button" class="btn btn--ghost btn--sm btn--icon" data-delete-assignment="${a.id}" data-title="${escapeHtml(a.title)}" title="删除">${icon('trash', 15)}</button>
+  return `<article class="assignment${isDone ? ' is-done' : ''}${highlight ? ' is-highlight' : ''}"
+     id="assignment-${a.id}" data-assignment="${a.id}">
+  <div class="assignment__left">
+    ${assignmentCheck({ id: a.id, status: a.status, title: a.title })}
+  </div>
+
+  <div class="assignment__body">
+    <header class="assignment__head">
+      <div class="assignment__heading">
+        <div class="assignment__eyebrow">
+          ${a.course_name ? `<a class="assignment__course" href="/courses/${a.course_id}"><span class="dot" style="--dot-color:${escapeHtml(a.course_color || '#3a63e8')}"></span>${escapeHtml(a.course_name)}</a>` : '<span class="muted">未关联课程</span>'}
+          ${a.priority === 2 ? `<span class="assignment__flag">${icon('flag', 12)}高优先级</span>` : ''}
+        </div>
+        <h3 class="assignment__title">${escapeHtml(a.title)}</h3>
       </div>
-    </div>
+      <div class="assignment__badges">${badges}
+      </div>
+    </header>
+
+    ${/* 作业的主信息是「什么时候截止、还剩多久」——和考试那句同级。 */ ''}
+    <p class="assignment__primary">
+      <span class="assignment__when">${escapeHtml(when)} 截止</span>
+      ${!isDone && a.dueDistance ? `<span class="assignment__sep" aria-hidden="true">·</span><span class="assignment__countdown">${escapeHtml(countdownText(a))}</span>` : ''}
+    </p>
+
+    ${desc ? `<p class="assignment__desc">${desc}</p>` : ''}
+    ${foot}
   </div>
 </article>`;
 }

@@ -98,6 +98,14 @@
 
   /* 叠加层（弹窗遮罩、图片角标）。弹窗遮罩不用毛玻璃：一层干净的半透明黑
      比「整屏模糊」更安静，也不会在低端机上掉帧。 */
+  /* 反色面：主按钮和「下一节课」hero 共用一套「墨色底 + 反白字」。
+     浅色模式下是近黑；深色模式里反过来（浅底深字，见第 2 节）。
+     对比度：反白字 15.9:1；次要反白字 8.2:1。 */
+  --c-inverse-bg: #1d1d1f;
+  --c-inverse-bg-hover: #34343a;
+  --c-inverse-fg: #f7f7f8;
+  --c-inverse-muted: #b4b4bc;
+  --c-inverse-line: rgba(255, 255, 255, 0.16);
   --c-overlay: rgba(0, 0, 0, 0.40);
   --c-on-dark: #ffffff;
 
@@ -106,8 +114,8 @@
      （输入框 10px、卡片 18px、弹窗 20px）。 */
   --radius-xs: 6px;
   --radius-sm: 10px;
-  --radius: 14px;
-  --radius-lg: 18px;
+  --radius: 12px;
+  --radius-lg: 16px;
   --radius-xl: 20px;
   --radius-pill: 999px;
 
@@ -192,7 +200,12 @@
        最差组合（落在最亮的 --c-surface-3 上）是 5.42:1。 */
     --c-text-3: #a1a1a6;
 
-    --c-overlay: rgba(0, 0, 0, 0.62);
+    --c-inverse-bg: #f5f5f7;
+  --c-inverse-bg-hover: #ffffff;
+  --c-inverse-fg: #111113;
+  --c-inverse-muted: #55555c;
+  --c-inverse-line: rgba(0, 0, 0, 0.12);
+  --c-overlay: rgba(0, 0, 0, 0.62);
 
     --shadow-xs: 0 1px 1px rgba(0, 0, 0, 0.4);
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.36);
@@ -231,6 +244,11 @@
   --c-text-2: #c7c7cc;
   --c-text-3: #a1a1a6;
 
+  --c-inverse-bg: #f5f5f7;
+  --c-inverse-bg-hover: #ffffff;
+  --c-inverse-fg: #111113;
+  --c-inverse-muted: #55555c;
+  --c-inverse-line: rgba(0, 0, 0, 0.12);
   --c-overlay: rgba(0, 0, 0, 0.62);
 
   --shadow-xs: 0 1px 1px rgba(0, 0, 0, 0.4);
@@ -482,8 +500,8 @@ hr { border: 0; border-top: 1px solid var(--c-border); margin: 18px 0; }
   flex-direction: column;
   background: var(--c-surface);
   border-right: 1px solid var(--c-border);
-  padding: 26px 18px 18px;
-  gap: 18px;
+  padding: 24px 16px 16px;
+  gap: 16px;
 }
 
 .brand {
@@ -509,10 +527,10 @@ hr { border: 0; border-top: 1px solid var(--c-border); margin: 18px 0; }
 .nav__item {
   position: relative;
   display: flex; align-items: center; gap: 12px;
-  padding: 11px 14px;
+  padding: 10px 13px;
   border-radius: var(--radius-sm);
   color: var(--c-text-2);
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 500;
   transition: background var(--transition), color var(--transition);
 }
@@ -613,7 +631,7 @@ hr { border: 0; border-top: 1px solid var(--c-border); margin: 18px 0; }
    .app-shell--wide（课表那类需要铺满的页面）max-width 是 none，
    整块自适应，这条对它没有影响。 */
 .main {
-  padding: 40px 44px 96px;
+  padding: 34px 44px 88px;
   max-width: var(--main-max);
   width: 100%;
   min-width: 0;
@@ -627,10 +645,11 @@ hr { border: 0; border-top: 1px solid var(--c-border); margin: 18px 0; }
 /* ==========================================================================
    6 · 页头
    ========================================================================== */
-.page-head { margin-bottom: 32px; }
+/* 标题这一档定全站：34px / 700 / 紧字距 —— 中文大标题要「重而窄」，
+   不是 28px 半粗那种网页默认感。副标题 14px 二级灰，只交代事实。 */
+.page-head { margin-bottom: 26px; }
 /* 「返回上一步」。单独占一行、放在标题上面 —— 用户反馈的是"网页和手机都
-   找不到返回"，所以它必须一眼就能看到，不能塞进右上角那堆按钮里
-   （那一片在手机上本来就会挤成两行）。
+   找不到返回"，所以它必须一眼就能看到，不能塞进右上角那堆按钮里。
    点击目标按手机来的：min-height 40px + 内边距，手指点得准。 */
 .back-link {
   display: inline-flex; align-items: center; gap: 4px;
@@ -653,104 +672,119 @@ hr { border: 0; border-top: 1px solid var(--c-border); margin: 18px 0; }
 .breadcrumb a:hover { color: var(--c-primary); }
 @media (max-width: 640px) {
   /* 手机上把面包屑收掉：它和上面那个「返回」说的是同一件事，
-     而面包屑在窄屏会折行、把标题往下挤。返回按钮留下来就够了。
-     ⚠️ 用 .page-head--has-back 这个类，而不是 CSS 的 :has() ——
-        这个项目其它地方没用过 :has()，没必要为这一处多要一个浏览器能力。 */
+     而面包屑在窄屏会折行、把标题往下挤。返回按钮留下来就够了。 */
   .page-head--has-back .breadcrumb { display: none; }
 }
 .page-head__row {
   display: flex; align-items: flex-end; justify-content: space-between;
-  gap: 16px; flex-wrap: wrap;
+  gap: 14px 16px; flex-wrap: wrap;
 }
 .page-title {
-  font-size: 32px;
-  letter-spacing: -0.020em;
+  font-size: 34px;
+  letter-spacing: -0.026em;
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.12;
 }
-.page-subtitle { margin: 8px 0 0; color: var(--c-text-2); font-size: 14.5px; }
-.page-head__actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.page-subtitle {
+  margin: 9px 0 0;
+  color: var(--c-text-2);
+  font-size: 14px;
+  line-height: 1.55;
+  letter-spacing: -0.004em;
+}
+.page-subtitle strong { color: var(--c-text); font-weight: 600; }
+.page-head__actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* ==========================================================================
    7 · 卡片
    ========================================================================== */
+/* 卡片 = 一块安静的白面板：1px 发丝线、16px 圆角、**没有投影**。
+   只有真正浮在页面上的东西（弹窗、确认条、toast、下拉候选）才投影。
+   页面里的层级靠三样东西拉开：底色差（#f5f5f7 上的白）、字号/字重、分隔线。 */
 .card {
   position: relative;
-  /* 2026-12：卡片不再"浮"起来 —— 去掉投影和顶边高光，只留 1px 发丝线。
-     层次靠「浅灰底上的白面板」这一层色差，干净，也跟苹果那种页面一致。 */
   background: var(--c-surface);
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
   overflow: hidden;
 }
-.card + .card { margin-top: 20px; }
+.card + .card { margin-top: 16px; }
 .card__head {
   display: flex; align-items: center; justify-content: space-between;
   gap: 12px;
-  padding: 18px 26px;
+  padding: 15px 20px;
   border-bottom: 1px solid var(--c-border);
   background: var(--c-surface);
 }
-.card__title { font-size: 16px; font-weight: 600; letter-spacing: -0.014em; }
-.card__actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.card__body { padding: 26px; }
+.card__title { font-size: 15.5px; font-weight: 600; letter-spacing: -0.014em; }
+.card__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.card__body { padding: 20px; }
 .card__body--flush { padding: 0; }
 
-.grid { display: grid; gap: 20px; }
+/* align-items: start —— 两栏里的卡片各按内容高度收尾，不再硬拉成一样高
+   （「今日课程」只有 3 行、「待办作业」有 6 行时，硬拉会在短卡底部留一大块空白） */
+.grid { display: grid; gap: 16px; align-items: start; }
 .grid--2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
 .grid--3 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
 
 /* ==========================================================================
-   8 · 统计卡
+   8 · 统计条（一组数字共用一个表面）
+   --------------------------------------------------------------------------
+   以前是四张一样大的统计卡并排：「待考 7」和两个「0」几乎同权，眼睛没地方落。
+   现在整条是一块白面 + 三条发丝线，像仪表上的一排读数：
+     · 主数字（待考 / 待办）用 lead：38px / 700，是这组里唯一的主角；
+     · 零值自动加 is-zero：数字退成三级灰、字重降一档 —— 0 就是「没情况」；
+     · 只有非零的已过期 / 今天（开考/截止）才给数字上状态色。
+   桌面一行四格（三格用于总览）；手机 2×2（总览三格压缩成一行三格）。
    ========================================================================== */
-.stat-grid {
+.stats-bar {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 16px;
-  margin-bottom: 32px;
-}
-.stat-grid--4 { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
-/* 三个数字时的最小宽度可以放宽一点：格子少了，每个可以更宽敞，
-   数字也就更有分量 —— 「少而大」比「多而小」更像有重点。 */
-.stat-grid--3 { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
-
-.stat {
-  position: relative;
-  display: flex; flex-direction: column; gap: 6px;
-  padding: 20px 22px;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   background: var(--c-surface);
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
-  color: inherit;
   overflow: hidden;
-  transition: border-color var(--transition);
+  margin-bottom: 22px;
 }
-a.stat:hover {
-  text-decoration: none;
-  border-color: var(--c-border-strong);
+.stat {
+  position: relative;
+  display: flex; flex-direction: column; gap: 1px;
+  padding: 13px 20px 14px;
+  color: inherit;
+  min-width: 0;
+  transition: background var(--transition);
 }
+.stat + .stat { border-left: 1px solid var(--c-border); }
+a.stat:hover { background: var(--c-surface-2); text-decoration: none; }
 .stat__label {
-  font-size: 13px; color: var(--c-text-2);
-  font-weight: 500;
+  font-size: 12.5px; font-weight: 500;
+  color: var(--c-text-2);
+  letter-spacing: 0.01em;
+  line-height: 1.4;
 }
-/* 统计数字是整个总览页的视觉重心，直接放到 34px。
-   数字一大，卡片就不再是「一堆小格子」，页面立刻有了主次。
-   字重 600（不是 700）：数字用半粗，粗黑会显得笨。 */
 .stat__value {
-  font-size: 34px; font-weight: 600;
-  letter-spacing: -0.038em;
-  line-height: 1.1;
+  font-size: 25px; font-weight: 600;
+  letter-spacing: -0.032em;
+  line-height: 1.16;
+  color: var(--c-text);
   font-variant-numeric: tabular-nums;
 }
-.stat__value--text { font-size: 18px; font-weight: 600; letter-spacing: -0.018em; }
-.stat__hint { font-size: 12.5px; color: var(--c-text-3); }
-
-/* 以前这里有一条 3px 的彩色左边条（--stat-accent）。
-   2026-12 拿掉了：一排四张统计卡各顶一条彩条，像仪表盘模板；
-   而现在「已过期 / 今天截止」这些**标签本身就是文字**，颜色只用来给
-   数字加一点强调（下面两条），不承担"这是什么状态"的职责。 */
-.stat--danger .stat__value { color: var(--c-danger); }
-.stat--warn .stat__value { color: var(--c-warn); }
+.stat__value--text { font-size: 17px; font-weight: 600; letter-spacing: -0.014em; line-height: 1.35; }
+.stat__hint { font-size: 12px; color: var(--c-text-3); line-height: 1.45; margin-top: 1px; }
+/* 主数字：整条里唯一放大加粗的那个 */
+.stat--lead .stat__label { color: var(--c-text); font-weight: 600; }
+.stat--lead .stat__value {
+  font-size: 38px;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.02;
+  margin-top: 2px;
+}
+/* 零值退后：不染色、字重也降下来（.stat.is-zero 的优先级高于 --lead / --danger） */
+.stat.is-zero .stat__value { color: var(--c-text-3); font-weight: 500; }
+.stat--danger:not(.is-zero) .stat__value { color: var(--c-danger); }
+.stat--warn:not(.is-zero) .stat__value { color: var(--c-warn); }
 
 /* ==========================================================================
    9 · 按钮
@@ -758,12 +792,7 @@ a.stat:hover {
 
 /* 「看起来像链接的小动作」—— 卡片标题右边那些「编辑 / 全部 / 编辑上课时间」。
    ⚠️ 这条规则以前**根本不存在**，而标记里已经在用 class="link" 了。
-   后果分两种，都很具体：
-     · `<a class="link">` —— 靠 a 的默认样式勉强能看，但只是个很小的点击目标；
-     · `<button class="link">`（课程详情页的「编辑上课时间」「编辑」）——
-       按钮**不会**继承 a 的样式，于是它就是浏览器默认的灰底凸起按钮，
-       和整站的观感完全不是一回事。
-   所以这里要同时处理两种标签：先把浏览器默认的按钮外观清掉，
+   所以这里要同时处理 <a> 和 <button> 两种标签：先把浏览器默认的按钮外观清掉，
    再统一成主色文字 + 一个够大的点击区域（手机上 44px，见下面的媒体查询）。 */
 .link {
   display: inline-flex;
@@ -782,11 +811,9 @@ a.stat:hover {
   transition: color var(--transition), background var(--transition);
 }
 .link:hover { color: var(--c-primary); text-decoration: underline; }
-/* 焦点环统一成「2px 实心主色 + 2px 外扩」，和全局 :focus-visible 及按钮一致；
-   以前这里是半透明的 --c-primary-ring，键盘焦点几乎看不见。 */
 .link:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }
 
-/* 按钮统一成**胶囊**（苹果官网那种 CTA 的形状），和筛选/标签/搜索框同一套语言。
+/* 按钮统一成**胶囊**，和筛选/标签/搜索框同一套语言。
    边框 1px 透明占位保留 —— 移动端点击目标高度是按「内边距 + 边框」估的，
    拿掉边框会让小按钮矮 2px（tests/modal-and-touch.test.js 盯着这一条）。 */
 .btn {
@@ -808,25 +835,26 @@ a.stat:hover {
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }
 
-/* 实心主按钮：纯色 + 白字，没有内高光、也没有彩色光晕。
-   Apple 的实心按钮就是一块干净的颜色（hover 只换深浅）。 */
+/* 主按钮：墨色胶囊 + 反白字（--c-inverse-*）。
+   和「下一节课」那块 hero 共用同一套反色 —— 整站只有这一种实心按钮，
+   不再用蓝紫色块。深色模式下它自动反过来（浅底深字）。 */
 .btn--primary {
-  background: var(--c-primary-solid);
-  color: #fff;
+  background: var(--c-inverse-bg);
+  color: var(--c-inverse-fg);
   box-shadow: none;
 }
 .btn--primary:hover:not(:disabled) {
-  background: var(--c-primary-solid-dark);
+  background: var(--c-inverse-bg-hover);
 }
 
-/* 次按钮：白底 + 发丝边框，不再额外加投影（投影只留给浮层） */
+/* 次按钮：白底 + 发丝边框；空态、卡片里的次要操作都用它 */
 .btn--outline {
   background: var(--c-surface);
   border-color: var(--c-border-strong);
   color: var(--c-text);
 }
 .btn--outline:hover:not(:disabled) {
-  background: var(--c-bg);
+  background: var(--c-surface-2);
   border-color: var(--c-text-3);
 }
 
@@ -850,24 +878,40 @@ a.stat:hover {
 
 /* ==========================================================================
    10 · 徽章 / 标签
+   --------------------------------------------------------------------------
+   彩色徽标只留给**临近 / 紧急 / 已过期**（以及停课这种异常标记）。
+   「正常」不挂徽标；「已完成」不是徽标，是带勾的绿色文字（.done-mark）——
+   它要一直读得出来，但不该像警报一样跳。
    ========================================================================== */
 .badge {
   display: inline-flex; align-items: center; gap: 4px;
-  padding: 2.5px 10px;
+  padding: 2px 8px;
   border-radius: var(--radius-pill);
-  font-size: 12px; font-weight: 600;
-  letter-spacing: 0.002em;
+  font-size: 11.5px; font-weight: 600;
+  letter-spacing: 0.006em;
+  line-height: 1.5;
   background: var(--c-surface-3);
   color: var(--c-text-2);
   white-space: nowrap;
 }
 /* 徽章一律「文字 + 极浅同色底」，不加描边、不加投影。
-   颜色只是辅助：徽章里**永远有字**（已过期 / 已完成 / 高优先级…），
+   颜色只是辅助：徽章里**永远有字**（已过期 / 临近 / 紧急…），
    色弱或打印成黑白也读得出来。 */
 .badge--primary { background: var(--c-primary-soft); color: var(--c-primary); }
 .badge--success { background: var(--c-success-soft); color: var(--c-success); }
 .badge--warn { background: var(--c-warn-soft); color: var(--c-warn); }
 .badge--danger { background: var(--c-danger-soft); color: var(--c-danger); }
+
+/* 已完成：带勾的绿色文字，不做彩色胶囊 */
+.done-mark {
+  display: inline-flex; align-items: center; gap: 3px;
+  color: var(--c-success);
+  font-size: 12.5px; font-weight: 600;
+  letter-spacing: 0.004em;
+  white-space: nowrap;
+  line-height: 1.4;
+}
+.done-mark svg { flex: 0 0 auto; }
 
 .tag {
   display: inline-block;
@@ -1179,9 +1223,9 @@ select.input { cursor: pointer; }
 }
 .chip:hover { border-color: var(--c-text-3); }
 .chip:has(input:checked) {
-  background: var(--c-primary-soft);
-  border-color: var(--c-primary);
-  color: var(--c-primary);
+  background: var(--c-surface-3);
+  border-color: var(--c-text-3);
+  color: var(--c-text);
   font-weight: 600;
 }
 .chip input { width: 13px; height: 13px; accent-color: var(--c-primary-solid); margin: 0; }
@@ -1221,10 +1265,28 @@ select.input { cursor: pointer; }
 
 /* 工具栏 */
 .toolbar {
-  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  margin-bottom: 18px;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-bottom: 16px;
 }
 .toolbar__spacer { flex: 1 1 auto; }
+/* 工具栏里的课程下拉：和筛选胶囊同形状（都是「选一个」的控件） */
+.toolbar .inline-form .input--sm {
+  border-radius: var(--radius-pill);
+  padding: 6px 12px;
+  font-size: 13px;
+  border-color: var(--c-border-strong);
+  background-color: var(--c-surface);
+}
+/* 未配置提醒渠道：一行安静的文字链接，不再是黄色徽标 */
+.channel-hint {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 12.5px;
+  color: var(--c-text-3);
+  border-radius: var(--radius-xs);
+  transition: color var(--transition);
+}
+.channel-hint:hover { color: var(--c-text); text-decoration: none; }
+.channel-hint svg { flex: 0 0 auto; color: var(--c-warn); }
 
 /* 筛选标签：分段控件（浅灰轨道 + 白色滑块）。胶囊跟按钮、标签是同一套语言。
    ── 动效（只解释状态变化，不装饰）──────────────────────────────────
@@ -1288,11 +1350,10 @@ button.filter-tab {
 .table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .table th {
   text-align: left;
-  padding: 9px 12px;
+  padding: 8px 12px;
   font-size: 11.5px; font-weight: 600;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
   color: var(--c-text-3);
-  text-transform: uppercase;
   border-bottom: 1px solid var(--c-border);
   white-space: nowrap;
 }
@@ -1309,8 +1370,7 @@ button.filter-tab {
 .table__actions { text-align: right; white-space: nowrap; }
 /* 窄屏放不下的表格套这一层横向滚动。
    overscroll-behavior-x 是给手机加的：不加的话，在表格上左右拖动
-   拖到头之后会**继续传给浏览器**，iOS Safari 上「向右滑」正好是返回上一页 ——
-   想看看右边那列，结果整页退出去了。 */
+   拖到头之后会**继续传给浏览器**，iOS Safari 上「向右滑」正好是返回上一页。 */
 .table-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
 .is-active-row { background: var(--c-primary-soft); }
 
@@ -1320,71 +1380,68 @@ button.filter-tab {
 .kv dd { margin: 0; min-width: 0; word-break: break-word; }
 
 /* ==========================================================================
-   13 · 提示条
+   13 · 提示条 / 空状态
    ========================================================================== */
-/* 提示条：2026-12 把它从「整块有色底」调成「白底 + 发丝线 + 一点同色底」。
+/* 提示条：白底 + 发丝线，颜色只落在图标和边框上。
    以前那条「还没设置提醒渠道」是整块米黄色，压在最上面像一块旧胶带；
-   现在底色只混 7% 左右，颜色主要落在图标和边框上。文字仍是正文色，
-   读起来和普通文字一样清楚。 */
+   现在它是页面里最安静的一条 — 提醒渠道没配是常态，不是异常。 */
 .notice {
-  display: flex; gap: 12px;
-  padding: 14px 16px;
+  display: flex; gap: 11px;
+  padding: 12px 14px;
   border-radius: var(--radius);
   border: 1px solid var(--c-border);
   background: var(--c-surface);
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
-.notice--compact { padding: 11px 13px; margin-bottom: 12px; }
+.notice--compact { padding: 10px 12px; margin-bottom: 12px; }
 .notice__icon { flex: 0 0 auto; color: var(--c-text-2); padding-top: 1px; }
 .notice__body { min-width: 0; }
-.notice__body strong { display: block; margin-bottom: 4px; letter-spacing: -0.006em; }
+.notice__body strong { display: block; margin-bottom: 3px; letter-spacing: -0.006em; font-size: 13.5px; }
 .notice__body p { font-size: 13px; color: var(--c-text-2); line-height: 1.6; }
 .notice__body p:last-child { margin-bottom: 0; }
 .notice--info {
-  border-color: color-mix(in srgb, var(--c-primary) 26%, var(--c-border));
-  background: color-mix(in srgb, var(--c-primary) 5%, var(--c-surface));
+  border-color: color-mix(in srgb, var(--c-primary) 24%, var(--c-border));
 }
 .notice--info .notice__icon { color: var(--c-primary); }
 .notice--warn {
-  border-color: color-mix(in srgb, var(--c-warn) 30%, var(--c-border));
-  background: color-mix(in srgb, var(--c-warn) 7%, var(--c-surface));
+  border-color: color-mix(in srgb, var(--c-warn) 28%, var(--c-border));
 }
 .notice--warn .notice__icon { color: var(--c-warn); }
 .notice--error {
-  border-color: color-mix(in srgb, var(--c-danger) 30%, var(--c-border));
-  background: color-mix(in srgb, var(--c-danger) 7%, var(--c-surface));
+  border-color: color-mix(in srgb, var(--c-danger) 28%, var(--c-border));
+  background: color-mix(in srgb, var(--c-danger) 6%, var(--c-surface));
 }
 .notice--error .notice__icon { color: var(--c-danger); }
 
-/* 空状态 */
+/* 空状态：图标收小一档、留白给够，按钮在下面居中 */
 .empty {
   display: flex; flex-direction: column; align-items: center;
   text-align: center;
-  padding: 76px 24px;
-  gap: 10px;
+  padding: 64px 24px;
+  gap: 8px;
 }
 .empty__icon {
   display: grid; place-items: center;
-  width: 72px; height: 72px;
+  width: 56px; height: 56px;
   border-radius: var(--radius-lg);
   background: var(--c-surface-3);
   color: var(--c-text-3);
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
-.empty__title { font-size: 18px; font-weight: 600; letter-spacing: -0.018em; }
-.empty__desc { color: var(--c-text-2); max-width: 460px; font-size: 14px; }
-.empty__action { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 12px; }
+.empty__title { font-size: 17px; font-weight: 600; letter-spacing: -0.016em; }
+.empty__desc { color: var(--c-text-2); max-width: 440px; font-size: 13.5px; line-height: 1.65; }
+.empty__action { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
 
 /* ==========================================================================
    14 · 进度条
    ========================================================================== */
 .progress {
-  height: 8px;
+  height: 6px;
   background: var(--c-surface-3);
   border-radius: var(--radius-pill);
   overflow: hidden;
 }
-.progress--sm { height: 5px; }
+.progress--sm { height: 4px; }
 .progress__bar {
   height: 100%;
   background: var(--c-primary-solid);
@@ -1397,39 +1454,39 @@ button.filter-tab {
 
 /* ==========================================================================
    15 · 时间轴（今日课程）
+   --------------------------------------------------------------------------
+   放在 flush 卡片里（每行撑满卡片宽度、行间发丝线）。
+   左侧时间列固定宽度、中间一条 3px 课程色短条、右边两行文字 —— 对齐了才有节奏。
    ========================================================================== */
 .timeline { list-style: none; margin: 0; padding: 0; }
 .timeline__item {
   display: flex; align-items: center; gap: 12px;
-  padding: 11px 0;
+  padding: 12px 20px;
   border-bottom: 1px solid var(--c-border);
   transition: background var(--transition);
 }
 .timeline__item:last-child { border-bottom: 0; }
 .timeline__item.is-past { opacity: 0.45; }
-/* 正在上的课：整行淡色高亮 + 左侧竖条，比纯背景色更显眼 */
+/* 正在上的课：整行浅灰 + 左侧 3px 主色条（不靠颜色单独表意：旁边有「进行中」徽标） */
 .timeline__item.is-now {
-  background: var(--c-primary-soft);
-  margin: 2px -20px;
-  padding: 11px 20px;
-  border-radius: var(--radius-sm);
+  background: var(--c-surface-2);
   box-shadow: inset 3px 0 0 var(--c-primary);
 }
 .timeline__time {
   font-family: var(--font-mono);
-  font-size: 12.5px; font-weight: 600;
+  font-size: 12px; font-weight: 600;
   color: var(--c-text-2);
-  flex: 0 0 48px;
+  flex: 0 0 42px;
   font-variant-numeric: tabular-nums;
 }
 .timeline__dot {
-  width: 4px; height: 36px;
-  border-radius: var(--radius-pill);
+  width: 3px; height: 30px;
+  border-radius: 2px;
   background: var(--dot-color, var(--c-primary));
   flex: 0 0 auto;
 }
-.timeline__body { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
-.timeline__title { font-weight: 600; color: var(--c-text); letter-spacing: -0.006em; }
+.timeline__body { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; }
+.timeline__title { font-weight: 600; font-size: 14.5px; color: var(--c-text); letter-spacing: -0.008em; }
 .timeline__title:hover { color: var(--c-primary); text-decoration: none; }
 .timeline__meta { font-size: 12.5px; color: var(--c-text-2); }
 
@@ -1601,95 +1658,175 @@ button.filter-tab {
 }
 
 /* ==========================================================================
-   17 · 任务列表（作业）
+   17 · 列表（作业 / 考试 / 课程页待办） + 「正在上课」那张卡
+   --------------------------------------------------------------------------
+   2026-12 重做要点：
+     · 不再是「一张张又高又空的白色圆角大卡」，而是一块连续表面（.assignment-list）
+       + 行间 1px 发丝线；分组变成表面里的窄标题带（.list-band）；
+     · 每行内部按固定层级对齐：眉眼（课程 / 考试 + 高优先级）→ 标题 →
+       第一眼主信息 → 次要信息 → 描述 → 底部（提醒 + 操作）；
+       考试的主信息是「12 月 28 日 09:00 · 之远楼 301」—— 开考时间和考场，
+       字号和标题同档、正文色，不再和倒计时/形式/提醒挤在一行小灰字里；
+     · 左侧勾选框、右下角操作的位置没动；普通条目没有阴影（弹窗才有）。
    ========================================================================== */
 .task-list { list-style: none; margin: 0; padding: 0; }
 .task {
   display: flex; align-items: center; gap: 10px;
-  padding: 10px 0;
+  padding: 11px 0;
   border-bottom: 1px solid var(--c-border);
   transition: background var(--transition);
 }
 .task:last-child { border-bottom: 0; }
-.task__main { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; color: inherit; }
+/* flush 卡片里的任务行撑满卡片、加左右内边距（总览 / 每天安排） */
+.card__body--flush .task { padding: 12px 20px; }
+.task__main { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; color: inherit; }
 .task__main:hover { text-decoration: none; }
 .task__main:hover .task__title { color: var(--c-primary); }
 .task__title {
-  font-weight: 500;
+  font-weight: 600; font-size: 14.5px; letter-spacing: -0.008em;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   transition: color var(--transition);
 }
 .task__title.is-done { text-decoration: line-through; color: var(--c-text-3); }
-.task__meta { font-size: 12.5px; color: var(--c-text-2); }
+.task__meta { font-size: 12.5px; color: var(--c-text-2); display: flex; align-items: center; gap: 2px 8px; flex-wrap: wrap; }
+/* 课程圆点和课程名绑成一块，换行时不会把圆点单独甩到上一行 */
+.task__course { display: inline-flex; align-items: center; gap: 5px; }
+.task__state { flex: 0 0 auto; }
 
-/* 作业卡片列表 */
-.assignment-list { display: flex; flex-direction: column; gap: 12px; }
-.assignment {
-  position: relative;
-  display: flex; gap: 14px;
-  padding: 18px 22px;
+/* ---- 连续列表表面 ---- */
+.assignment-list {
   background: var(--c-surface);
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
-  /* 没有投影：白卡片压在浅灰底上，1px 发丝线就够了。 */
-  transition: border-color var(--transition), background var(--transition);
+  overflow: hidden;
 }
-.assignment:hover {
-  border-color: var(--c-border-strong);
+.assignment {
+  position: relative;
+  display: flex; gap: 13px;
+  padding: 15px 20px 15px 18px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--c-border);
+  border-radius: 0;
+  transition: background var(--transition);
 }
+.assignment:last-child { border-bottom: 0; }
+.assignment:hover { background: var(--c-surface-2); }
 .assignment.is-highlight {
-  border-color: var(--c-primary);
-  box-shadow: 0 0 0 3px var(--c-primary-ring);
+  background: var(--c-primary-soft);
+  box-shadow: inset 3px 0 0 var(--c-primary);
 }
-/* 完成态：整块压成极浅灰 + 标题划线 + 出现「已完成」文字徽标。
-   ⚠️ 以前是 opacity: 0.58 —— 那样「已完成」这三个字也跟着变淡，
-      而现在完成状态**必须靠文字表达**（不能只靠灰色和划线），所以别再用 opacity。 */
-.assignment.is-done {
-  background: var(--c-surface-2);
-  border-color: var(--c-border);
+/* 完成态：整行压成极浅灰 + 标题划线 + 出现带勾的「已完成」文字。
+   ⚠️ 不再用 opacity: .58 —— 那样「已完成」三个字也跟着变淡，
+      而完成状态**必须靠文字表达**（不能只靠灰色和划线）。 */
+.assignment.is-done { background: var(--c-surface-2); }
+.assignment.is-done:hover { background: var(--c-surface-2); }
+
+/* 勾选框和**标题那一行**对齐（眉毛行在它上面）—— 勾的是这条作业，不是「作业」两个字 */
+.assignment__left { padding-top: 20px; flex: 0 0 auto; }
+.assignment__body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.assignment__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.assignment__heading { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.assignment__eyebrow {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  font-size: 12.5px; font-weight: 500; color: var(--c-text-2);
+  line-height: 1.4;
 }
-.assignment__left { padding-top: 2px; }
-.assignment__body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.assignment__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.assignment__title { font-size: 15px; font-weight: 600; letter-spacing: -0.010em; }
+.assignment__course { display: inline-flex; align-items: center; gap: 6px; color: inherit; }
+.assignment__course:hover { color: var(--c-primary); text-decoration: none; }
+.assignment__kind { color: var(--c-text-2); letter-spacing: 0.02em; }
+/* 高优先级：小旗 + 文字，不再做成红色胶囊（彩色徽标留给临近/异常） */
+.assignment__flag { display: inline-flex; align-items: center; gap: 3px; color: var(--c-text-2); font-weight: 500; }
+.assignment__flag svg { color: var(--c-danger); }
+
+.assignment__title {
+  font-size: 17px; font-weight: 600;
+  letter-spacing: -0.016em;
+  line-height: 1.32;
+  color: var(--c-text);
+}
+.assignment__title-sub {
+  margin-left: 7px;
+  font-size: 14px; font-weight: 500;
+  color: var(--c-text-2);
+  letter-spacing: -0.004em;
+}
 .assignment.is-done .assignment__title { text-decoration: line-through; color: var(--c-text-3); }
-.assignment__badges { display: flex; gap: 6px; flex-wrap: wrap; }
-.assignment__meta { display: flex; gap: 15px; flex-wrap: wrap; font-size: 12.5px; color: var(--c-text-2); }
-.assignment__meta a { color: inherit; }
-.assignment__meta a:hover { color: var(--c-primary); }
-.assignment__desc { font-size: 13px; color: var(--c-text-2); margin: 2px 0 0; line-height: 1.6; }
-.assignment__foot {
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-  font-size: 12.5px; color: var(--c-text-2);
-  padding-top: 5px;
-}
-.assignment__actions { margin-left: auto; display: flex; gap: 4px; }
+.assignment.is-done .assignment__title-sub { text-decoration: line-through; }
+.assignment__badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 0 0 auto; padding-top: 1px; }
 
-/* 提醒方式：中性灰胶囊（以前用主色淡底，一条卡片上挂三四个蓝标签太吵） */
-.reminder-tags { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; color: var(--c-text-3); }
-.reminder-tag {
-  padding: 1.5px 8px;
-  background: var(--c-surface-3);
-  color: var(--c-text-2);
-  border-radius: var(--radius-pill);
-  font-size: 11.5px;
-  font-weight: 500;
-}
-
-/* 分组标题 */
-.group { margin-bottom: 26px; }
-.group__head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 11px; }
-.group__title { font-size: 15px; font-weight: 600; letter-spacing: -0.010em; }
-.group__count {
-  display: inline-block;
-  padding: 0 8px;
-  background: var(--c-surface-3);
-  border-radius: var(--radius-pill);
-  font-size: 12px;
-  color: var(--c-text-2);
-  vertical-align: 1px;
+/* 第一眼主信息：考试 = 开考时间 · 考场；作业 = 截止时间 · 剩余 */
+.assignment__primary {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 7px;
+  margin: 1px 0 0;
+  font-size: 17.5px; font-weight: 600;
+  letter-spacing: -0.014em;
+  line-height: 1.4;
+  color: var(--c-text);
   font-variant-numeric: tabular-nums;
 }
+.assignment__when { font-weight: 600; color: var(--c-text); }
+.assignment__place {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 16px; font-weight: 500;
+  color: var(--c-text);
+  letter-spacing: -0.008em;
+}
+.assignment__place svg { color: var(--c-text-3); flex: 0 0 auto; transform: translateY(1px); }
+.assignment__place.is-tbd { color: var(--c-text-3); font-weight: 400; }
+.assignment__sep { color: var(--c-text-3); font-weight: 400; }
+.assignment__countdown { font-size: 13.5px; font-weight: 500; color: var(--c-text-2); letter-spacing: 0; }
+.assignment.is-done .assignment__countdown { color: var(--c-text-3); }
+
+/* 次要信息：倒计时、形式、范围 —— 一行 13px 二级灰。
+   圆点用 ::before 挂在后一项前面（不是独立元素）：手机上换行时圆点跟着后面的词，
+   不会孤零零地留在行尾。 */
+.assignment__meta {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px;
+  margin: 0;
+  font-size: 13px; color: var(--c-text-2);
+  line-height: 1.55;
+}
+.assignment__meta > span + span::before {
+  content: '·';
+  margin: 0 7px 0 1px;
+  color: var(--c-text-3);
+}
+.assignment__desc {
+  font-size: 13.5px; color: var(--c-text-2);
+  margin: 2px 0 0; line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.assignment__foot {
+  display: flex; align-items: center; gap: 5px 12px; flex-wrap: wrap;
+  font-size: 12.5px; color: var(--c-text-3);
+  padding-top: 2px;
+}
+.assignment__actions { margin-left: auto; display: flex; gap: 2px; align-items: center; }
+.assignment__actions .btn { color: var(--c-text-2); }
+.assignment__actions .btn:hover { color: var(--c-text); }
+
+/* 提醒：一行小灰字「提前 1 天 · 提前 2 小时」，不再是一串胶囊 */
+.reminder-tags { display: inline-flex; align-items: center; gap: 5px; color: var(--c-text-3); }
+.reminder-tags svg { flex: 0 0 auto; }
+
+/* ---- 分组带：表面里的窄标题带（不再是卡片外面单独一组标题） ---- */
+.list-band {
+  display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+  padding: 9px 20px 10px;
+  background: var(--c-surface-2);
+  border-bottom: 1px solid var(--c-border);
+}
+.list-band__title {
+  margin: 0;
+  font-size: 12.5px; font-weight: 600;
+  letter-spacing: 0.015em;
+  color: var(--c-text);
+}
+.list-band__count { font-size: 12px; color: var(--c-text-3); font-variant-numeric: tabular-nums; }
+.list-band__hint { font-size: 12.5px; color: var(--c-text-2); }
+.group { margin-bottom: 22px; }
+.group--exam { margin-bottom: 0; }
 
 /* ==========================================================================
    「正在上课」那张卡
@@ -1706,9 +1843,9 @@ button.filter-tab {
    ========================================================================== */
 .now-class {
   position: relative;
-  display: flex; flex-direction: column; gap: 10px;
-  padding: 16px 18px 15px;
-  margin-bottom: 22px;
+  display: flex; flex-direction: column; gap: 9px;
+  padding: 15px 18px 14px 20px;
+  margin-bottom: 18px;
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
   background: var(--c-surface);
@@ -1721,7 +1858,6 @@ button.filter-tab {
   width: 3px;
   background: var(--c-primary);
 }
-
 .now-class__head {
   display: flex; align-items: center; justify-content: space-between;
   gap: 12px; flex-wrap: wrap;
@@ -1746,9 +1882,8 @@ button.filter-tab {
   font-size: 12.5px; color: var(--c-text-3);
   font-variant-numeric: tabular-nums;
 }
-
 .now-class__title {
-  font-size: 19px; font-weight: 600; letter-spacing: -0.016em;
+  font-size: 19px; font-weight: 600; letter-spacing: -0.018em;
   color: var(--c-text); text-decoration: none;
   line-height: 1.3;
 }
@@ -1757,7 +1892,7 @@ button.filter-tab {
 
 /* ---- 进度条 ---- */
 .now-class__track {
-  height: 7px;
+  height: 6px;
   border-radius: var(--radius-pill);
   background: var(--c-surface-3);
   overflow: hidden;
@@ -1787,33 +1922,26 @@ button.filter-tab {
   0% { transform: translateX(-100%); }
   60%, 100% { transform: translateX(100%); }
 }
-
 .now-class__foot {
   display: flex; align-items: baseline; justify-content: space-between;
   gap: 12px;
   font-size: 12.5px; color: var(--c-text-3);
-  /* 数字等宽：倒计时跳秒时不会左右抖 */
   font-variant-numeric: tabular-nums;
 }
 .now-class__left { font-weight: 600; color: var(--c-text-2); }
-
 /* 那行提示**一直渲染**，靠这个类显示/隐藏 ——
-   只在服务端渲染时决定的话，页面开着跨过"还剩 5 分钟"那一刻就不会出现
-   （前端只管切换 is-ending，管不了服务端已经吐出去的 HTML）。 */
+   只在服务端渲染时决定的话，页面开着跨过"还剩 5 分钟"那一刻就不会出现。 */
 .now-class__hint {
   display: none;
   margin: -2px 0 0;
   font-size: 12.5px;
   color: var(--c-warn);
 }
-
 /* 最后 5 分钟：换成提醒色 + 出现那行字（不只靠颜色表达） */
 .now-class.is-ending::before { background: var(--c-warn); }
 .now-class.is-ending .now-class__live { color: var(--c-warn); }
 .now-class.is-ending .now-class__hint { display: block; }
-.now-class.is-ending .now-class__fill {
-  background: var(--c-warn);
-}
+.now-class.is-ending .now-class__fill { background: var(--c-warn); }
 .now-class.is-ending .now-class__dot { animation-duration: 1.2s; }
 
 /* ⚠️ 尊重系统的「减弱动态效果」：关掉装饰性的那些。
@@ -1821,31 +1949,8 @@ button.filter-tab {
 @media (prefers-reduced-motion: reduce) {
   .now-class__dot { animation: none; }
   .now-class__fill { transition: none; }
-  /* 高光静止时会变成一块不动的白斑，索性不画 */
   .now-class__sheen { display: none; }
 }
-
-/* ---- 考试与作业之间的分界 ----
-   这两段不是"同一堆东西里的两个分类"，而是两类不同性质的事：
-   作业晚交还有商量的余地，考试到点就进考场 —— 而一条考试混在三份作业里时，
-   那个合计数字完全看不出其中有一件是不可延期的。
-   所以中间要有一条看得见的分界，否则扫下来还是一个大列表。 */
-.group-divider {
-  display: flex; align-items: center; gap: 12px;
-  margin: 26px 0 14px;
-  color: var(--c-text-3);
-  font-size: 12.5px; font-weight: 600;
-}
-.group-divider::before,
-.group-divider::after {
-  content: ''; height: 1px; background: var(--c-border); flex: 1 1 auto;
-}
-/* 考试那一段的标题保持正文色：标题里已经写着「考试」，不需要再染成提醒色。
-   （2026-12 之前这里是棕色，一整页考试页面四个字都是棕的，像警告。） */
-.group--exam .group__title { color: var(--c-text); }
-
-/* 统计卡上的第二行小字（「作业 3 · 考试 1」） */
-.stat__sub { display: block; margin-top: 2px; font-size: 11.5px; color: var(--c-text-3); }
 
 /* ==========================================================================
    18 · 课程卡片
@@ -1927,14 +2032,38 @@ button.filter-tab {
 
 /* ==========================================================================
    19 · 课程表网格
+   --------------------------------------------------------------------------
+   结构不动：左侧时间列 + 7 天，显式 grid-row/grid-column 定位，跨节次的课真正占多行。
+   重做的是「谁在抢眼」：
+     · 只突出**今天**的日期表头（主色字 + 顶部 2px 主色线 + 很淡的主色底）；
+       今天那一列的背景格子不再铺色 —— 整张表只有表头那一处提示「今天」；
+     · 课程块不再叠三样：保留「同色淡底 + 3px 竖线」，把节次胶囊去掉，
+       节次并进时间那一行（08:00-09:35 · 第5-6节）；悬停只加深一点底色，不上浮；
+     · 停课/调休仍然必须醒目（它表示「课表没坏，是放假了」）。
    ========================================================================== */
-.week-nav { display: flex; gap: 4px; align-items: center; }
+/* 周切换：三个按钮收进一个胶囊里，像一组步进器 */
+.week-nav {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 2px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-pill);
+}
+.week-nav .btn {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.week-nav .btn:hover:not(:disabled) { background: var(--c-surface-3); border-color: transparent; }
+.week-nav .btn--icon { padding: 7px; }
+.week-nav .btn--sm { padding: 5px 12px; }
+
 .week-grid-wrap {
   overflow-x: auto;
   background: var(--c-surface);
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
-  margin-bottom: 20px;
+  margin-bottom: 18px;
   -webkit-overflow-scrolling: touch;
 }
 /*
@@ -1955,21 +2084,22 @@ button.filter-tab {
 }
 .week-grid__corner, .week-grid__head {
   position: sticky; top: 0; z-index: 3;
-  padding: 9px 4px;
+  padding: 8px 4px 9px;
   background: var(--c-surface);
   border-bottom: 1px solid var(--c-border);
   text-align: center;
   font-size: 12px;
 }
-.week-grid__head { display: flex; flex-direction: column; gap: 1px; }
-/* 今天那一列：底色高亮 + 顶部一条主色线 */
+.week-grid__head { display: flex; flex-direction: column; gap: 0; }
+/* 今天：只在这里强调 —— 表头主色字 + 顶部 2px 主色线 + 很淡的主色底 */
 .week-grid__head.is-today {
   background: var(--c-primary-soft);
-  box-shadow: inset 0 2.5px 0 var(--c-primary);
+  box-shadow: inset 0 2px 0 var(--c-primary);
 }
-.week-grid__weekday { font-weight: 600; color: var(--c-text-3); font-size: 11.5px; }
-.week-grid__head.is-today .week-grid__weekday { color: var(--c-primary); }
-.week-grid__date { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.week-grid__weekday { font-weight: 500; color: var(--c-text-3); font-size: 11.5px; letter-spacing: 0.02em; }
+.week-grid__head.is-today .week-grid__weekday { color: var(--c-primary); font-weight: 600; }
+.week-grid__date { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.week-grid__head.is-today .week-grid__date { color: var(--c-primary); font-weight: 700; }
 /* 停课 / 调休的标记。⚠️ 必须显眼：不标的话那天的课凭空消失或凭空出现，
    看的人只会以为课表坏了 —— 而"课表坏了"和"放假了"在他心里分量完全不同。 */
 .week-grid__head.is-overridden { background: var(--c-warn-soft); }
@@ -2008,9 +2138,7 @@ button.filter-tab {
   font-variant-numeric: tabular-nums;
 }
 /* 按节次分行时，节次下面写这一节的**时间段**（08:00-08:45）。
-   不许折行：折了就成了「08:00」「-08:45」两行，反倒看不出是一段。
-   ⚠️ 这里以前还有 opacity: .7 —— 它把本来就是三级文字的 10px 小字又压暗了
-      一档，手机上几乎看不清。三级色本身已经调淡，不需要再叠一层。 */
+   不许折行：折了就成了「08:00」「-08:45」两行，反倒看不出是一段。 */
 .week-grid__timerange {
   display: block;
   font-size: 10px;
@@ -2023,16 +2151,14 @@ button.filter-tab {
   border-bottom: 1px solid var(--c-border);
   border-right: 1px solid var(--c-border);
 }
-.week-grid__cell.is-today { background: color-mix(in srgb, var(--c-primary) 3.5%, transparent); }
+/* 今天那一列**不铺底色**：这一版只让今天的表头突出（见上面 .week-grid__head.is-today） */
+.week-grid__cell.is-today { background: transparent; }
 
 /* ---- 当前时间线 ----
    一条细线 + 左端一个小圆点，标出现在上到哪儿了。
    刻意做得很细：它是**参照物**，不是提醒。整块高亮或一条粗红线会盖过课程本身，
    而用户看课表是为了看课，不是为了看现在几点。
-
-   位置靠 --now-offset（前端按这一行的实际像素高度算，见 app.js 的 nowLineOffset）。
-   元素本身是网格子元素、占满那一行（align-self: stretch），
-   但里面没有内容，所以不会把行撑高。 */
+   位置靠 --now-offset（前端按这一行的实际像素高度算，见 app.js 的 nowLineOffset）。 */
 .now-line {
   position: relative;
   align-self: stretch;
@@ -2056,49 +2182,42 @@ button.filter-tab {
   background: var(--c-danger);
 }
 
+/* ---- 课程块 ----
+   两块东西：同色淡底（认课）+ 左侧 3px 课程色竖线。
+   节次胶囊拿掉了（并进 meta 里的「· 第5-6节」）—— 三样叠一起，块里就没安静的地方了。 */
 .course-block {
   z-index: 1;
   margin: 2.5px;
   overflow: hidden;
-  display: flex; flex-direction: column; gap: 2px;
-  padding: 7px 9px;
-  border-radius: var(--radius-xs);
-  /* 左侧课程色条 + 同色淡底（认课靠它，属于功能色，不抢强调色） */
+  display: flex; flex-direction: column; gap: 1px;
+  padding: 6px 8px;
+  border-radius: 7px;
   border-left: 3px solid var(--block-color, var(--c-primary));
-  background: color-mix(in srgb, var(--block-color, #3a63e8) 10%, var(--c-surface));
+  background: color-mix(in srgb, var(--block-color, #3a63e8) 9%, var(--c-surface));
   color: var(--c-text);
   font-size: 12px;
-  line-height: 1.4;
-  transition: background var(--transition), box-shadow var(--transition);
+  line-height: 1.38;
+  transition: background var(--transition);
 }
-/* 悬停：只加深一点底色 + 抬高半档阴影，不再整块上浮（课表很密，弹来弹去会晃眼） */
+/* 悬停只加深一点底色，不上浮、不加阴影（课表很密，弹来弹去会晃眼） */
 .course-block:hover {
   text-decoration: none;
-  background: color-mix(in srgb, var(--block-color, #3a63e8) 16%, var(--c-surface));
+  background: color-mix(in srgb, var(--block-color, #3a63e8) 15%, var(--c-surface));
   z-index: 2;
 }
 .course-block.is-now {
+  background: color-mix(in srgb, var(--block-color, #3a63e8) 13%, var(--c-surface));
   box-shadow: 0 0 0 2px var(--block-color, var(--c-primary));
 }
 .course-block.is-moved { border-left-style: dashed; }
-.course-block__name { font-weight: 600; word-break: break-word; letter-spacing: -0.004em; }
+.course-block__name { font-weight: 600; word-break: break-word; letter-spacing: -0.004em; font-size: 12px; }
 .course-block__meta {
-  font-size: 10.5px; color: var(--c-text-2);
+  font-size: 10px; color: var(--c-text-2);
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-/* 跨多节的课标出它占的节次范围，和左侧时间列对上 */
-.course-block__range {
-  align-self: flex-start;
-  font-size: 10px;
-  padding: 0.5px 6px;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--block-color, #3a63e8) 24%, transparent);
-  color: var(--c-text-2);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.course-block__place { font-size: 11px; color: var(--c-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.course-block__place { font-size: 10.5px; color: var(--c-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .course-block__flag {
   align-self: flex-start;
   font-size: 10px; padding: 0.5px 5px;
@@ -2107,34 +2226,32 @@ button.filter-tab {
   font-weight: 600;
 }
 
-/* 按天列表 */
+/* ---- 按天列表（flush 卡片里的连续行） ---- */
 .day-list { display: flex; flex-direction: column; }
 .day-row {
   display: flex; gap: 14px;
-  padding: 11px 0;
+  padding: 11px 20px;
   border-bottom: 1px solid var(--c-border);
 }
 .day-row:last-child { border-bottom: 0; }
+/* 今天那一行：浅灰底 + 左侧 3px 主色条（不是整块主色底） */
 .day-row.is-today {
-  background: var(--c-primary-soft);
-  margin: 2px -20px;
-  padding: 11px 20px;
-  border-radius: var(--radius-sm);
+  background: var(--c-surface-2);
   box-shadow: inset 3px 0 0 var(--c-primary);
 }
-.day-row__head { display: flex; align-items: center; gap: 8px; flex: 0 0 130px; }
-.day-row__name { font-weight: 600; }
-.day-row__date { font-size: 12.5px; color: var(--c-text-3); font-variant-numeric: tabular-nums; }
-.day-row__body { display: flex; flex-direction: column; gap: 5px; flex: 1 1 auto; }
+.day-row__head { display: flex; align-items: center; gap: 7px; flex: 0 0 118px; }
+.day-row__name { font-weight: 600; font-size: 14px; }
+.day-row__date { font-size: 12px; color: var(--c-text-3); font-variant-numeric: tabular-nums; }
+.day-row__body { display: flex; flex-direction: column; gap: 5px; flex: 1 1 auto; min-width: 0; }
 .course-chip {
   display: flex; align-items: baseline; gap: 10px;
-  padding: 6px 11px;
-  border-radius: var(--radius-sm);
+  padding: 5px 10px;
+  border-radius: 8px;
   border-left: 3px solid var(--chip-color, var(--c-primary));
   background: var(--c-surface-2);
   color: inherit;
   font-size: 13px;
-  transition: background var(--transition), transform var(--transition);
+  transition: background var(--transition);
 }
 .course-chip:hover { text-decoration: none; background: var(--c-surface-3); }
 .course-chip__time {
@@ -2171,8 +2288,8 @@ button.filter-tab {
   width: 26px; height: 26px;
   display: grid; place-items: center;
   border-radius: var(--radius-pill);
-  background: var(--c-primary-soft);
-  color: var(--c-primary);
+  background: var(--c-surface-3);
+  color: var(--c-text);
   font-size: 13px; font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -2181,37 +2298,64 @@ button.filter-tab {
 .onboarding__body > p { color: var(--c-text-2); font-size: 13.5px; line-height: 1.65; }
 
 /* ==========================================================================
-   20 · 下一节课提醒条
+   20 · 下一节课（总览页的视觉重心）
+   --------------------------------------------------------------------------
+   要求：让「下一节课」比普通统计数字更醒目。
+   做法：一块**反色面**（浅色模式下近黑、深色模式下反过来）+ 24px 课程名 +
+   22px 倒计时。上面那条统计条是白面、数字 25px（主数字 38px 但只是数字），
+   而这块是整页唯一的大色块，视线会先落在这里。
+   左侧 4px 课程色条（在深色底上提亮过）继续用来认课。
    ========================================================================== */
-/* ⚠️ 这块原来改过两轮，最后落在**白卡片 + 左侧课程色短条**：
-   它只是「下一节课什么时候上」—— 一条信息，不是要用户做的决定。
-   以前整块主色淡底 + 右上角一团径向柔光，在一片灰白里显得花；
-   现在和别的卡片一样是白底发丝线，靠左上的课程色短条 + 主色倒计时认出来。
-   课程色短条在这里是有用的：课表里认的是颜色，这里对得上号。 */
 .next-up {
   position: relative;
-  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
-  padding: 16px 20px 16px 23px;
-  color: var(--c-text);
-  border: 1px solid var(--c-border);
+  display: flex; align-items: center; gap: 18px;
+  flex-wrap: wrap;
+  padding: 18px 24px 18px 26px;
+  margin-bottom: 16px;
   border-radius: var(--radius-lg);
-  margin-bottom: 22px;
+  background: var(--c-inverse-bg);
+  color: var(--c-inverse-fg);
   overflow: hidden;
-  background: var(--c-surface);
+  transition: background var(--transition);
 }
-/* 左侧课程色短条：和课表里同一门课的颜色对应得上 */
-.next-up::before {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
+.next-up:hover { text-decoration: none; background: var(--c-inverse-bg-hover); }
+.next-up__bar {
+  position: absolute; left: 0; top: 0; bottom: 0;
   width: 4px;
-  background: var(--next-up-color, var(--c-primary));
+  background: color-mix(in srgb, var(--next-up-color, var(--c-primary)) 62%, #ffffff);
 }
-.next-up__label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--c-text-2); font-weight: 500; }
-.next-up__main { display: flex; align-items: baseline; gap: 12px; flex: 1 1 auto; flex-wrap: wrap; }
-.next-up__name { font-size: 17.5px; font-weight: 600; letter-spacing: -0.014em; }
-.next-up__meta { font-size: 13px; color: var(--c-text-2); }
-.next-up__when { font-size: 14px; font-weight: 600; color: var(--c-primary); font-variant-numeric: tabular-nums; }
+.next-up__main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.next-up__label {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12.5px; font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--c-inverse-muted);
+}
+.next-up__name {
+  font-size: 24px; font-weight: 700;
+  letter-spacing: -0.024em;
+  line-height: 1.2;
+  color: var(--c-inverse-fg);
+}
+.next-up__meta { font-size: 13.5px; color: var(--c-inverse-muted); line-height: 1.45; }
+.next-up__side {
+  margin-left: auto;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 2px;
+  flex: 0 0 auto;
+}
+.next-up__when {
+  font-size: 22px; font-weight: 600;
+  letter-spacing: -0.024em;
+  color: var(--c-inverse-fg);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.next-up__go {
+  display: inline-flex; align-items: center; gap: 2px;
+  font-size: 12.5px;
+  color: var(--c-inverse-muted);
+}
+.next-up:hover .next-up__go { color: var(--c-inverse-fg); }
 
 /* ==========================================================================
    20.5 · 「照着课表录入」：左边原图 + 右边录入表格
@@ -2329,26 +2473,26 @@ button.filter-tab {
 .material-mini-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 .material-mini {
   display: flex; align-items: center; gap: 10px;
-  padding: 11px 13px;
-  border: 1px solid var(--c-border);
+  padding: 10px 12px;
+  background: var(--c-surface-2);
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
   color: inherit;
-  transition: border-color var(--transition), background var(--transition), transform var(--transition);
+  transition: border-color var(--transition), background var(--transition);
 }
 .material-mini:hover {
   text-decoration: none;
   border-color: var(--c-border-strong);
-  background: var(--c-surface-2);
-  transform: translateY(-1px);
+  background: var(--c-surface);
 }
-.material-mini__icon { font-size: 20px; flex: 0 0 auto; }
+.material-mini__icon { font-size: 19px; flex: 0 0 auto; }
 .material-mini__body { display: flex; flex-direction: column; min-width: 0; }
 .material-mini__title {
-  font-weight: 500; font-size: 13px;
+  font-weight: 600; font-size: 13px; letter-spacing: -0.006em;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .material-mini__meta { font-size: 11.5px; color: var(--c-text-3); }
@@ -3583,14 +3727,35 @@ button.filter-tab {
   .tabbar .nav__badge { display: none; }
   .tabbar .nav__label { font-size: 10.5px; }
 
-  .page-title { font-size: 26px; }
-  .page-head { margin-bottom: 24px; }
+  .page-title { font-size: 27px; }
+  .page-head { margin-bottom: 20px; }
   .page-head__actions { width: 100%; }
   .page-head__actions .btn { flex: 1 1 auto; }
 
-  .stat-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
-  .stat { padding: 16px 17px; }
-  .stat__value { font-size: 27px; }
+  .stats-bar {
+    grid-auto-flow: row;
+    grid-template-columns: 1fr 1fr;
+    margin-bottom: 16px;
+  }
+  .stat { padding: 11px 14px 12px; }
+  .stat + .stat { border-left: 0; }
+  .stat:nth-child(even) { border-left: 1px solid var(--c-border); }
+  .stat:nth-child(n+3) { border-top: 1px solid var(--c-border); }
+  .stat__value { font-size: 22px; }
+  .stat--lead .stat__value { font-size: 32px; }
+  .stat__hint { font-size: 11.5px; }
+  /* 总览只有三格：手机上压成一行三格（不浪费一整行），提示字允许折行 */
+  .stats-bar--3 {
+    grid-auto-flow: column;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .stats-bar--3 .stat { padding: 10px 10px 11px; }
+  .stats-bar--3 .stat + .stat { border-left: 1px solid var(--c-border); }
+  .stats-bar--3 .stat:nth-child(n+3) { border-top: 0; }
+  .stats-bar--3 .stat__value { font-size: 21px; }
+  .stats-bar--3 .stat--lead .stat__value { font-size: 24px; }
+  .stats-bar--3 .stat__label { font-size: 11.5px; }
+  .stats-bar--3 .stat__hint { font-size: 11px; line-height: 1.4; }
 
   .grid--2 { grid-template-columns: minmax(0, 1fr); }
 
@@ -3614,10 +3779,33 @@ button.filter-tab {
   .toast { max-width: none; }
   .toast-stack { align-items: stretch; }
 
+  /* 卡片与列表：手机两侧留白收一档，行内操作仍落在右下角 */
+  .card__head { padding: 13px 16px; }
+  .card__body { padding: 16px; }
+  .card__body--flush .task { padding: 12px 16px; }
+  .timeline__item { padding: 12px 16px; }
+  .assignment { padding: 14px 16px 14px 14px; gap: 11px; }
+  .assignment__title { font-size: 16px; }
+  .assignment__primary { font-size: 16.5px; }
+  .assignment__place { font-size: 15.5px; }
+  .assignment__meta { gap: 2px 3px; }
+  .assignment__meta > span + span::before { margin: 0 5px 0 0; }
+  .assignment__left { padding-top: 19px; }
   .assignment__actions { width: 100%; margin-left: 0; justify-content: flex-end; }
-  .assignment__meta { gap: 12px; }
-  .day-row { flex-direction: column; gap: 7px; }
+  .assignment__foot { gap: 5px 8px; }
+  .list-band { padding: 9px 16px 10px; }
+  .day-row { flex-direction: column; gap: 7px; padding: 11px 16px; }
   .day-row__head { flex: 0 0 auto; }
+  /* 下一节课：手机上文字大、侧栏（倒计时）换到下一行靠左 */
+  .next-up { padding: 15px 18px 15px 20px; gap: 10px 14px; margin-bottom: 14px; }
+  .next-up__name { font-size: 21px; }
+  .next-up__when { font-size: 18px; }
+  .next-up__side {
+    margin-left: 0; width: 100%;
+    flex-direction: row; align-items: baseline; justify-content: space-between;
+  }
+  .next-up__go { order: 2; }
+  .next-up__when { order: 1; }
   .viewer__frame { height: 70vh; min-height: 420px; }
   .anchor-nav { position: static; }
   .form__actions { flex-direction: column-reverse; }
@@ -3680,7 +3868,8 @@ button.filter-tab {
 }
 
 @media (max-width: 400px) {
-  .stat-grid { grid-template-columns: 1fr; }
+  .page-title { font-size: 25px; }
+  .stat--lead .stat__value { font-size: 30px; }
 }
 
 /* ==========================================================================
