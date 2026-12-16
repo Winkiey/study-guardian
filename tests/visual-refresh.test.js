@@ -21,6 +21,7 @@
 
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -608,12 +609,15 @@ describe('★ 课表：今天只用一个墨色圆点；课程块黑白色阶', 
 // 5. 品牌印记 / 图标 / 字体
 // ============================================================
 
-describe('★ 品牌印记与图标：墨色方块 + 象牙白衬线「守」', () => {
-  test('★★ 侧栏 / 登录页用同一个印章 SVG；不再用原来的书本图标当品牌标', () => {
+describe('★ 品牌印记与图标：纸底圆印 + 墨色「守」（wght 800）', () => {
+  test('★★ 侧栏 / 登录页用同一枚纸底圆印；字形是粗体那份（不是细体 wght 200）', () => {
     assert.match(layoutRaw, /export function brandMark\(/, 'layout.js 里要有 brandMark()');
-    assert.match(layoutRaw, /<span class="brand__mark">\$\{brandMark\(34\)\}<\/span>/, '侧栏品牌印记没换成印章');
-    assert.match(layoutRaw, /rx="14" fill="#161513"/, '印章底应该是墨色圆角方块');
-    assert.match(layoutRaw, /fill="#f6f4f0"/, '印章里的字应该是象牙白');
+    assert.match(layoutRaw, /<span class="brand__mark">\$\{brandMark\(34\)\}<\/span>/, '侧栏品牌印记没换成纸底圆印');
+    // 三层：暖纸色圆角方块 → 墨色圆印 → 纸色衬线「守」
+    assert.match(layoutRaw, /<rect width="64" height="64" rx="14" fill="#f5f3ef"\/>/, '印章底应该是暖纸色圆角方块（不再是整块墨）');
+    assert.match(layoutRaw, /<circle cx="32" cy="31\.6" r="24\.2" fill="#161513"\/>/, '应该有一枚墨色圆印');
+    assert.match(layoutRaw, /fill="#f6f4f0"/, '印里的「守」应该是纸色');
+    assert.ok(!/rx="14" fill="#161513"/.test(layoutRaw), '又变回整块墨底了（那是字太细、被嫌丑的那版）');
     assert.ok(!/brand__mark">\$\{icon\('book'/.test(layoutRaw), '侧栏还在用旧的书本图标当品牌标');
     const settingsRaw = fs.readFileSync(path.join(root, 'src/web/pages/settings.js'), 'utf8');
     assert.match(settingsRaw, /brandMark\(46\)/);
@@ -623,18 +627,32 @@ describe('★ 品牌印记与图标：墨色方块 + 象牙白衬线「守」', 
     assert.ok(d && d.length > 800, '品牌印记的字形轮廓太短 —— 像是没把 path 写进去');
     assert.ok(favicon.includes(d), 'favicon.svg 和侧栏用的不是同一个字形轮廓');
     assert.ok(makeIcons.includes(d), 'make-icons.js 和侧栏用的不是同一个字形轮廓');
+    // ★ 字重：必须是 wght 800 的粗宋那份。
+    //   第一版图标被嫌丑的主因就是用了可变字体的默认字重 wght 200（最细那档）——
+    //   34px 的侧栏里只剩几根发丝，16px 直接糊掉。重新抽轮廓后这里要跟着更新。
+    assert.equal(crypto.createHash('sha256').update(d).digest('hex').slice(0, 16), '385eee0b116bc2ab',
+      '品牌字形不是 wght 800 的那份（换成默认 200 细体就会红）—— 细体在 16–34px 会糊');
   });
 
-  test('★★ favicon / 主屏图标 / manifest / theme-color 全部换成黑白的「守」', () => {
-    assert.ok(favicon.includes('rx="14" fill="#161513"'));
+  test('★★ favicon / 主屏图标 / manifest / theme-color 全部换成纸底圆印（黑白）', () => {
+    assert.ok(favicon.includes('fill="#f5f3ef"'), 'favicon 底应该是暖纸色');
+    assert.ok(favicon.includes('<circle cx="32" cy="31.6" r="24.2" fill="#161513"/>'), 'favicon 少了墨色圆印');
+    assert.ok(favicon.includes('fill="#f6f4f0"'), 'favicon 少了纸色「守」');
     assert.ok(!/linearGradient|#4a4cb8|#6062d8|#fff\b/.test(favicon), 'favicon 里还留着旧的靛蓝渐变 / 白描边');
     assert.equal(manifest.theme_color, '#f1f0ec');
     assert.equal(manifest.background_color, '#f1f0ec');
     assert.match(layoutRaw, /<meta name="theme-color" content="#f1f0ec">/);
     assert.ok(!/COLOR_A|0x60, 0x62|0x4a, 0x4c/.test(makeIcons), 'make-icons.js 里还留着旧的靛蓝配色');
-    assert.match(makeIcons, /const BG = \[0x16, 0x15, 0x13\]/, '图标底色应该是墨');
-    assert.match(makeIcons, /const FG = \[0xf6, 0xf4, 0xf0\]/, '图标字色应该是象牙白');
-    // 四张 PNG 都换了：magic 对、尺寸对、不再是旧的 12KB 紫图标
+    assert.match(makeIcons, /const TILE = \[0xf5, 0xf3, 0xef\]/, '图标底应该是暖纸色');
+    assert.match(makeIcons, /const INK = \[0x16, 0x15, 0x13\]/, '圆印应该是墨色');
+    assert.match(makeIcons, /const PAPER = \[0xf6, 0xf4, 0xf0\]/, '印里的字应该是纸色');
+    assert.match(makeIcons, /const SEAL_R = 24\.2/, 'make-icons 要画同一枚圆印（半径 24.2）');
+    assert.match(makeIcons, /const GLYPH_H = 29\.5/, 'make-icons 里「守」的高度要和 SVG 一致（29.5）');
+    // 三种裁切：maskable / apple-touch 满铺纸底（系统自己加圆角）；普通图标保留圆角
+    assert.match(makeIcons, /icon-maskable\.png[^\n]*fullBleed: true/, '安卓遮罩版应该满铺纸底');
+    assert.match(makeIcons, /apple-touch-icon\.png[^\n]*fullBleed: true/, 'apple-touch 应该满铺纸底（iOS 会自己加圆角）');
+    assert.match(makeIcons, /icon-512\.png[^\n]*fullBleed: false/, '普通 PWA 图标应该保留圆角');
+    // 四张 PNG 都换了：magic 对、尺寸对
     for (const [file, size] of [['icon-192.png', 192], ['icon-512.png', 512], ['icon-maskable.png', 512], ['apple-touch-icon.png', 180]]) {
       const buf = fs.readFileSync(path.join(root, 'src/web/public', file));
       assert.deepEqual([...buf.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47], `${file} 不是 PNG`);

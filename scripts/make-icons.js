@@ -3,13 +3,19 @@
  *
  * 为什么要有这个脚本：PWA 的 manifest 需要 PNG 图标，
  * 但我们不想在仓库里塞二进制源文件、也不想引入 canvas / sharp 之类的库。
- * 所以这里用纯 Node（zlib + CRC32 + 自己光栅化一条字形轮廓）把图标画出来。
+ * 所以这里用纯 Node（zlib + CRC32 + 自己光栅化）把图标画出来。
  *
- * 造型（2026-12 第三轮）：墨色圆角方块 + 象牙白衬线「守」。
+ * 造型（2026-12，图标第二次改）：**纸底圆印**
+ *   · 暖纸色圆角方块 + 墨色实心圆印 + 纸色衬线「守」（wght 800，白文印）；
  *   · 字形取自 Noto Serif SC（OFL，见 src/web/public/fonts/noto-serif-sc/OFL.txt），
  *     轮廓已经转成 path，存在 GLYPH_PATH 里 —— 不依赖系统里装了什么字体；
  *   · 同一个造型贯穿：侧栏品牌印记（layout.js 的 brandMark）、登录页、favicon.svg、
- *     手机主屏图标（本脚本产出）。改造型时三处要一起改（favicon.svg 里有提示）。
+ *     手机主屏图标（本脚本产出）。改造型时这几处要一起改（favicon.svg 里有提示）。
+ *
+ * 三种裁切：
+ *   · icon-192 / icon-512：圆角纸底（透明角），对应 manifest 里 purpose "any"；
+ *   · icon-maskable：满铺纸底（系统自己裁圆/方），内容收在安全区里；
+ *   · apple-touch-icon：满铺纸底（iOS 会自己加圆角，图里不要再带透明角）。
  *
  * 用法：node scripts/make-icons.js
  */
@@ -56,12 +62,7 @@ function chunk(type, data) {
   return out;
 }
 
-/**
- * 把 RGBA 像素数组编码成 PNG。
- * @param {number} width
- * @param {number} height
- * @param {Buffer} rgba 长度 = width * height * 4
- */
+/** 把 RGBA 像素数组编码成 PNG */
 function encodePng(width, height, rgba) {
   const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -90,18 +91,27 @@ function encodePng(width, height, rgba) {
 }
 
 // ------------------------------------------------------------
-// 图标造型：墨底 + 象牙白「守」
+// 图标造型：纸底圆印（与 layout.js / favicon.svg 同源）
 // ------------------------------------------------------------
 
-// 与 layout.js 的 BRAND_MARK_PATH / favicon.svg 是同一份轮廓（Noto Serif SC，U+5B88）
-const GLYPH_PATH = 'M850 680L887 717L955 651Q950 647 940.5 645.5Q931 644 916 643Q897 616 865 583.5Q833 551 806 528L791 536Q803 556 816.5 582Q830 608 842 634.5Q854 661 861 680ZM169 730Q183 676 177.5 636Q172 596 156 570.5Q140 545 121 532Q110 524 97 520Q84 516 73.5 518Q63 520 57 529Q52 541 58 553Q64 565 77 573Q98 585 116 608Q134 631 143.5 662.5Q153 694 150 729ZM873 680L873 650L156 650L156 680ZM448 836Q488 821 512.5 802.5Q537 784 548.5 765.5Q560 747 561.5 731.5Q563 716 557 706Q551 696 540.5 694Q530 692 517 701Q511 733 486.5 769.5Q462 806 436 828ZM850 479Q850 479 858 472.5Q866 466 878.5 456Q891 446 904.5 434.5Q918 423 929 412Q928 404 921.5 400Q915 396 904 396L104 396L95 426L807 426ZM241 343Q299 317 336 288Q373 259 392 231.5Q411 204 416.5 181Q422 158 417 143Q412 128 399.5 124Q387 120 371 131Q364 165 341 203Q318 241 288 275.5Q258 310 229 334ZM701 586Q699 576 691 569.5Q683 563 665 561L665 9Q665 -13 658.5 -30.5Q652 -48 630.5 -59.5Q609 -71 563 -76Q560 -65 554 -55.5Q548 -46 536 -40Q523 -34 495.5 -28.5Q468 -23 426 -19L426 -2Q426 -2 447.5 -3.5Q469 -5 498.5 -7Q528 -9 554 -10.5Q580 -12 590 -12Q608 -12 614.5 -6.5Q621 -1 621 13L621 596Z';
+/** 与 layout.js 的 BRAND_MARK_PATH / favicon.svg 是同一份轮廓：Noto Serif SC wght 800，U+5B88 */
+const GLYPH_PATH = 'M789 680L857 747L973 637Q967 631 958.5 628.5Q950 626 934 625Q906 600 862 569.5Q818 539 780 519L772 526Q778 548 783.5 576.5Q789 605 794 632.5Q799 660 800 680ZM171 741Q197 679 199 630Q201 581 185.5 547Q170 513 144 497Q126 485 103 485.5Q80 486 60 499Q40 512 32 536Q23 570 39 595Q55 620 84 634Q101 642 118.5 658.5Q136 675 148 696.5Q160 718 159 741ZM847 680L847 652L161 652L161 680ZM404 850Q484 852 528 835.5Q572 819 589 793.5Q606 768 601 742Q596 716 575.5 698Q555 680 525 678Q495 676 463 700Q463 741 445 780.5Q427 820 398 844ZM818 524Q818 524 831 514Q844 504 863.5 488.5Q883 473 904.5 455.5Q926 438 944 422Q943 414 934.5 410Q926 406 915 406L80 406L72 434L748 434ZM204 375Q289 357 339 326Q389 295 410 260.5Q431 226 428.5 194Q426 162 407.5 141.5Q389 121 360 119Q331 117 297 142Q291 183 275.5 223.5Q260 264 239 301.5Q218 339 196 369ZM730 603Q729 592 721 585.5Q713 579 696 577L696 60Q696 15 683.5 -18Q671 -51 632 -70Q593 -89 514 -97Q511 -63 504.5 -40Q498 -17 482 -1Q466 14 442 26Q418 38 370 46L370 59Q370 59 392 58Q414 57 444 55Q474 53 500.5 52Q527 51 537 51Q550 51 555 55.5Q560 60 560 69L560 618Z';
+/** 字形轮廓的字体单位包围盒（wght 800 的那份，供居中换算用） */
+const GLYPH_BBOX = { minX: 28.76, minY: -97, maxX: 973, maxY: 850.2162162162163 };
 
-const BG = [0x16, 0x15, 0x13];   // 墨
-const FG = [0xf6, 0xf4, 0xf0];   // 象牙白（与 favicon / 品牌印记一致）
-const CX = (54.727 + 955) / 2;
-const CY = (836 + -76) / 2;
-const GLYPH_H = 836 - -76;
-const GLYPH_W = 955 - 54.727;
+// 颜色（纸 / 墨 / 象牙白；与 app.css 的 --c-bg / --c-text / logo 同色系）
+const TILE = [0xf5, 0xf3, 0xef];   // 暖纸色底
+const INK = [0x16, 0x15, 0x13];    // 墨色圆印
+const PAPER = [0xf6, 0xf4, 0xf0];  // 纸色「守」
+
+// 64 单位坐标系里的几何（与 favicon.svg / layout.js 一致）
+const UNITS = 64;
+const TILE_RX = 14;
+const SEAL_CX = 32;
+const SEAL_CY = 31.6;
+const SEAL_R = 24.2;
+const GLYPH_H = 29.5;
+const GLYPH_DY = -0.4;
 
 /** 把 GLYPH_PATH 展平成若干条闭合折线（只用到 M / L / Q / Z，坐标是字体单位、y 向上） */
 function flattenGlyph() {
@@ -135,8 +145,8 @@ function flattenGlyph() {
       const nx = Number(tokens[i++]);
       const ny = Number(tokens[i++]);
       const steps = 10;
-      for (let s = 1; s <= steps; s += 1) {
-        const t = s / steps;
+      for (let st = 1; st <= steps; st += 1) {
+        const t = st / steps;
         const u = 1 - t;
         cur.push([
           u * u * x + 2 * u * t * cx + t * t * nx,
@@ -155,17 +165,15 @@ function flattenGlyph() {
 
 const CONTOURS = flattenGlyph();
 
-/** 把一个点（字体单位）映射到像素坐标 */
-function mapPoint(gx, gy, size, glyphH) {
-  const s = glyphH / GLYPH_H;
-  return [(gx - CX) * s + size / 2, size / 2 - (gy - CY) * s];
-}
-
-// 把字形预先映射到 0..glyphH 的归一化坐标里，之后按图标尺寸缩放即可
-const NORM_CONTOURS = CONTOURS.map((c) => c.map(([gx, gy]) => {
-  const s = 1 / GLYPH_H;
-  return [(gx - CX) * s, -(gy - CY) * s]; // y 翻转成向下，中心在原点
-}));
+// 归一到「字形高 = 1、中心在原点、y 向下」的坐标，判定时就不用反复换算
+const GLYPH_W = GLYPH_BBOX.maxX - GLYPH_BBOX.minX;
+const GLYPH_UNIT_H = GLYPH_BBOX.maxY - GLYPH_BBOX.minY;
+const GLYPH_CX = (GLYPH_BBOX.minX + GLYPH_BBOX.maxX) / 2;
+const GLYPH_CY = (GLYPH_BBOX.minY + GLYPH_BBOX.maxY) / 2;
+const NORM_CONTOURS = CONTOURS.map((c) => c.map(([gx, gy]) => [
+  (gx - GLYPH_CX) / GLYPH_UNIT_H,
+  -(gy - GLYPH_CY) / GLYPH_UNIT_H,
+]));
 
 /** 判断归一化坐标（-0.5..0.5 为字形高）里的点是否在字形内（非零环绕规则） */
 function inGlyph(nx, ny) {
@@ -184,51 +192,65 @@ function inGlyph(nx, ny) {
   return winding !== 0;
 }
 
-/** 点是否在圆角矩形内（0..size 坐标系） */
+/** 点是否在圆角矩形内（像素坐标系 0..size） */
 function inRoundedRect(x, y, size, r) {
   if (r <= 0) return x >= 0 && x <= size && y >= 0 && y <= size;
-  const cx = Math.min(Math.max(x, r), size - r);
-  const cy = Math.min(Math.max(y, r), size - r);
-  return (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
+  const px = Math.min(Math.max(x, r), size - r);
+  const py = Math.min(Math.max(y, r), size - r);
+  return (x - px) ** 2 + (y - py) ** 2 <= r * r;
 }
 
 /**
  * 渲染图标（4×4 超采样抗锯齿）。
+ * 每层按「字形 > 圆印 > 纸底」叠：先看采样点落在哪一层，再按覆盖率合成。
  * @param {number} size 边长
- * @param {boolean} maskable 可遮罩版本：满铺墨底、字形缩到安全区
+ * @param {{ fullBleed?: boolean }} opts fullBleed=true 时满铺纸底（遮罩版 / iOS 版）
  */
-function renderIcon(size, maskable = false) {
+function renderIcon(size, { fullBleed = false } = {}) {
   const rgba = Buffer.alloc(size * size * 4);
-  const radius = maskable ? 0 : size * 0.219; // 与大图标 rx=14/64 同比例
-  const glyphH = size * (maskable ? 0.40 : 0.54); // 掩码版留出安全区内边距
+  const k = size / UNITS;
+  const radius = fullBleed ? 0 : TILE_RX * k;
+  const cx = SEAL_CX * k;
+  const cy = SEAL_CY * k;
+  const rr = SEAL_R * k;
+  const glyphUnit = GLYPH_H * k;   // 「字形高 = 1」在像素里的长度
   const SS = 4;
   const samples = SS * SS;
+
   for (let py = 0; py < size; py += 1) {
     for (let px = 0; px < size; px += 1) {
-      let rectHits = 0;
-      let glyphHits = 0;
+      let tileHits = 0;
+      let rSum = 0;
+      let gSum = 0;
+      let bSum = 0;
       for (let sy = 0; sy < SS; sy += 1) {
         for (let sx = 0; sx < SS; sx += 1) {
           const x = px + (sx + 0.5) / SS;
           const y = py + (sy + 0.5) / SS;
-          if (!inRoundedRect(x, y, size, radius)) continue;
-          rectHits += 1;
-          // 归一化到「字形高 = 1」的坐标再查
-          const nx = (x - size / 2) / glyphH;
-          const ny = (y - size / 2) / glyphH;
-          if (Math.abs(nx) <= 0.55 && Math.abs(ny) <= 0.55 && inGlyph(nx, ny)) glyphHits += 1;
+          if (!fullBleed && !inRoundedRect(x, y, size, radius)) continue;
+          tileHits += 1;
+          // 归一化到「圆印中心为原点、字形高 = 1」的坐标
+          const ux = (x - cx) / glyphUnit;
+          const uy = (y - cy) / glyphUnit;
+          let color = TILE;
+          if (ux * ux + uy * uy <= (rr / glyphUnit) ** 2) {
+            color = INK;
+            if (Math.abs(ux) <= 0.55 && Math.abs(uy) <= 0.55 && inGlyph(ux, uy)) color = PAPER;
+          }
+          rSum += color[0];
+          gSum += color[1];
+          bSum += color[2];
         }
       }
       const idx = (py * size + px) * 4;
-      if (rectHits === 0) {
+      if (tileHits === 0) {
         rgba[idx + 3] = 0;
         continue;
       }
-      const fg = glyphHits / rectHits;
-      rgba[idx] = Math.round(BG[0] * (1 - fg) + FG[0] * fg);
-      rgba[idx + 1] = Math.round(BG[1] * (1 - fg) + FG[1] * fg);
-      rgba[idx + 2] = Math.round(BG[2] * (1 - fg) + FG[2] * fg);
-      rgba[idx + 3] = Math.round((rectHits / samples) * 255);
+      rgba[idx] = Math.round(rSum / tileHits);
+      rgba[idx + 1] = Math.round(gSum / tileHits);
+      rgba[idx + 2] = Math.round(bSum / tileHits);
+      rgba[idx + 3] = Math.round((tileHits / samples) * 255);
     }
   }
   return encodePng(size, size, rgba);
@@ -242,14 +264,14 @@ function main() {
   fs.mkdirSync(PUBLIC_DIR, { recursive: true });
 
   const targets = [
-    { file: 'icon-192.png', size: 192, maskable: false },
-    { file: 'icon-512.png', size: 512, maskable: false },
-    { file: 'icon-maskable.png', size: 512, maskable: true },
-    { file: 'apple-touch-icon.png', size: 180, maskable: false },
+    { file: 'icon-192.png', size: 192, fullBleed: false },
+    { file: 'icon-512.png', size: 512, fullBleed: false },
+    { file: 'icon-maskable.png', size: 512, fullBleed: true },
+    { file: 'apple-touch-icon.png', size: 180, fullBleed: true },
   ];
 
   for (const target of targets) {
-    const png = renderIcon(target.size, target.maskable);
+    const png = renderIcon(target.size, { fullBleed: target.fullBleed });
     const outPath = path.join(PUBLIC_DIR, target.file);
     fs.writeFileSync(outPath, png);
     console.log(`✓ ${target.file}  ${target.size}×${target.size}  ${(png.length / 1024).toFixed(1)} KB`);

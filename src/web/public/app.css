@@ -5493,7 +5493,7 @@ a.stat:hover { background: color-mix(in srgb, var(--c-text) 4%, transparent); }
   background: transparent;
   border-radius: 9px;
   color: inherit;
-  box-shadow: 0 0 0 1px var(--c-line);
+  box-shadow: none;   /* 纸底圆印自带发丝线，不再套外圈阴影 */
 }
 .brand__mark svg, .brand__mark .brand-mark { display: block; width: 34px; height: 34px; }
 .auth-brand .brand__mark svg, .auth-brand .brand__mark .brand-mark { width: 46px; height: 46px; }

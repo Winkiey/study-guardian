@@ -5640,19 +5640,22 @@ async function run() {
       const lic = await req('GET', '/static/fonts/noto-serif-sc/OFL.txt');
       ok('★ 字体许可文件（OFL）在仓库里、能访问', lic.status === 200 && /SIL Open Font License/.test(lic.text));
 
-      // ---- 2. 新品牌印记：墨色方块 + 象牙白衬线「守」----
-      ok('★★ 侧栏品牌印记换成了「守」印章（SVG，墨底象牙白字），不再是紫底书本',
-        /<span class="brand__mark"><svg class="brand-mark"[^>]*viewBox="0 0 64 64"[\s\S]*?<rect width="64" height="64" rx="14" fill="#161513"\/>[\s\S]*?fill="#f6f4f0"\/><\/svg><\/span>/.test(homeVis.text)
-        && !/brand__mark"><svg class="icon"/.test(homeVis.text),
-        '首页侧栏里没有新的「守」印章');
+      // ---- 2. 新品牌印记：纸底圆印 + 墨色「守」（wght 800）----
+      ok('★★ 侧栏品牌印记换成了纸底圆印（暖纸底 + 墨色圆印 + 纸色粗「守」），不再是紫底书本 / 细体黑方块',
+        /<span class="brand__mark"><svg class="brand-mark"[^>]*viewBox="0 0 64 64"[\s\S]*?<rect width="64" height="64" rx="14" fill="#f5f3ef"\/>[\s\S]*?<circle cx="32" cy="31\.6" r="24\.2" fill="#161513"\/>[\s\S]*?fill="#f6f4f0"\/><\/svg><\/span>/.test(homeVis.text)
+        && !/brand__mark"><svg class="icon"/.test(homeVis.text)
+        && !/rx="14" fill="#161513"/.test(homeVis.text),
+        '首页侧栏里没有新的纸底圆印');
       const favRes = await req('GET', '/static/favicon.svg');
-      ok('★★ favicon 也是同一枚「守」印章（墨底象牙白，不再是靛蓝渐变）',
+      ok('★★ favicon 也是同一枚纸底圆印（黑白，不再是靛蓝渐变 / 细体）',
         favRes.status === 200
-        && favRes.text.includes('fill="#161513"') && favRes.text.includes('fill="#f6f4f0"')
+        && favRes.text.includes('fill="#f5f3ef"')
+        && favRes.text.includes('<circle cx="32" cy="31.6" r="24.2" fill="#161513"/>')
+        && favRes.text.includes('fill="#f6f4f0"')
         && !/linearGradient|#4a4cb8|#6062d8/.test(favRes.text),
         'favicon 还是旧的');
       const icon512 = await req('GET', '/static/icon-512.png');
-      ok('★ 主屏图标换新了（PNG，512×512，墨色底）',
+      ok('★ 主屏图标换新了（PNG，512×512，纸底圆印）',
         icon512.status === 200 && /image\/png/.test(icon512.headers.get('content-type') || '')
         && Number(icon512.headers.get('content-length') || 0) > 1500,
         `状态码 ${icon512.status}，长度 ${icon512.headers.get('content-length')}`);
