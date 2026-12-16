@@ -12,17 +12,23 @@
 原因：用户不是开发者。这个脚本会自己处理 git 身份、把完整输出写进
 `tmp-push-log.txt`，失败时还能从日志里看出原因。
 
-脚本的日志里，**只有最后三节可信**：
+`推送到GitHub.cmd` 只是一个**纯 ASCII 的壳**（cmd.exe 按控制台代码页读 .cmd，
+UTF-8 中文会被拆成乱命令），真正干活的是 `scripts/push-github.mjs` ——
+UTF-8 中文输出，而且解决了一个反复踩到的网络坑（2026-12-17 用户撞上的）：
 
-```
---- push output (this is the important part) ---
---- push exit code: N ---
---- remote branches after push ---
-```
-
-它上面那节 `--- unpushed commits ---` 名字起错了，实际列的是整个历史，
-不要拿它判断"有几个提交没推"。判断有没有推上去，看 `push exit code: 0`
-和 `remote branches after push` 里那个提交号。
+- 国内网络（尤其手机热点）经常把 `github.com` **DNS 解析到一个连不上的 IP**，
+  而别的 GitHub IP 是通的；`git push` 就会一直等 TCP 超时（约 21 秒/次），
+  窗口里又什么都不显示 —— 用户看到的就是「一直不动」。
+- 所以脚本**先并发探测一组 GitHub IP**（DNS 给的 + 已知地址，TLS 握手拿到 HTTP
+  响应才算通），再用 `git -c http.curloptResolve=github.com:443:<ip> push`
+  走探通的地址；一个不行换下一个；**全都不通就几秒内说清楚**，不再干等。
+- 日志还是 `tmp-push-log.txt`。`--- push output ---` 之后的几节可信：
+  - `--- attempt N exit code: 0 ---` 才是真的推上去了；
+  - `--- remote branches after push ---` 里的提交号要和本地 `git log -1` 对得上；
+  - 现在 `--- unpushed commits ---` 是**真的**「本地领先远程」的提交（以前那节
+    列的是整个历史，名字起错了 —— 已修）。
+- 排查连通性可以手动跑 `node scripts/push-github.mjs --dry-run --always`
+  （只探测不推送）；`PUSH_IPS=ip1,ip2` 可以强制只探测指定地址（测试「全都不通」用）。
 
 ---
 
