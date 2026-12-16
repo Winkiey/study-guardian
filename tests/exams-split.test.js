@@ -99,15 +99,19 @@ describe('★★ 作业和考试分开：数据层', () => {
 
 describe('★★ 页面：作业页只有作业、考试页只有考试', () => {
   /** 渲染用的参数（作业页/考试页共用一个形状） */
-  function pageArgs(kind) {
-    const list = assignmentsLib.listAssignments(userId, { kind });
+  function pageArgs(kind, { status = '', includeDone = false } = {}) {
+    const list = assignmentsLib.listAssignments(userId, {
+      kind,
+      status: status === 'done' ? 'done' : undefined,
+      includeDone,
+    });
     return {
       user: { id: userId, username: 'u', display_name: 'u' },
       assignments: list,
       grouped: assignmentsLib.groupByUrgency(list),
       courses: courses.listCourses(userId),
       stats: assignmentsLib.assignmentStats(userId, kind),
-      filters: { status: '', courseId: '', highlightId: '' },
+      filters: { status, courseId: '', highlightId: '' },
       channels: [],
       defaultOffsets: '1440,120',
       highlightId: '',
@@ -138,6 +142,9 @@ describe('★★ 页面：作业页只有作业、考试页只有考试', () => 
   });
 
   test('★★ 两张页面都不再显示「状态 / 进度 / 得分」', () => {
+    // 注：「状态、进度、得分」是用户点名要删的**手动字段**（进行中/进度%/得分）。
+    //     完成与否仍然有一个明确的**文字**表达（「已完成」徽标，见下一条）——
+    //     那反映的是勾选框，不是让用户手填的状态。
     for (const [name, body] of [
       ['作业页', assignmentsPages.assignmentsPage(pageArgs('homework')).body],
       ['考试页', assignmentsPages.examsPage(pageArgs('exam')).body],
@@ -148,8 +155,38 @@ describe('★★ 页面：作业页只有作业、考试页只有考试', () => 
       assert.ok(!body.includes('class="progress progress--sm"'), `${name}上还有进度条`);
       assert.ok(!body.includes('得分 '), `${name}上还写着得分`);
       assert.ok(!/badge--primary">进行中/.test(body), `${name}上还有「进行中」徽标`);
-      assert.ok(!/badge--success">已完成/.test(body), `${name}上还有「已完成」徽标`);
     }
+  });
+
+  test('★★ 完成状态用文字表达（不只靠划线和变灰），而且徽标是「先渲染、靠 hidden 切换」', () => {
+    // 待办视图：卡片里已经带了一个隐藏的「已完成」徽标 —— 勾选完成时
+    // app.js 的 paintCheckBox 把它亮出来（同一帧），不用等刷新。
+    const pending = assignmentsPages.assignmentsPage(pageArgs('homework')).body;
+    assert.match(pending, /data-done-badge hidden>已完成/,
+      '待办卡片里没有隐藏的「已完成」徽标 —— 勾选后状态文字没法即时出现');
+    assert.ok(!/data-done-badge>已完成/.test(pending), '待办卡片不该把「已完成」露出来');
+
+    // 造一条已完成的作业，看「全部」视图里的样子
+    const doneId = assignmentsLib.createAssignment(userId, {
+      title: '拆分测试已完成作业', dueAt: '2027-01-03 23:59', status: 'done',
+    });
+    const all = assignmentsPages.assignmentsPage(pageArgs('homework', { status: 'all', includeDone: true })).body;
+    const card = (all.match(new RegExp(`<article[^>]*data-assignment="${doneId}"[\\s\\S]*?</article>`)) || [''])[0];
+    assert.ok(card, '（前提）「全部」视图里找得到那张已完成的卡片');
+    assert.match(card, /data-done-badge>已完成/, '已完成的卡片上必须有「已完成」三个字');
+    assert.ok(!/data-done-badge hidden/.test(card), '已完成的卡片上徽标不该是隐藏的');
+    assert.match(card, /data-urgency-badge hidden/,
+      '已完成之后不该再显示「已过期/紧急」这类紧急度徽标（那是给没做完的事看的）');
+    // 待办卡片相反：紧急度可见、已完成隐藏
+    const pendingCard = (pending.match(/<article[^>]*data-assignment="\d+"[\s\S]*?<\/article>/) || [''])[0];
+    assert.ok(pendingCard, '（前提）待办视图里找得到卡片');
+    assert.match(pendingCard, /data-urgency-badge>/, '待办卡片应该显示紧急度徽标');
+  });
+
+  test('★ 考试提醒标签写「当天早上 7 点」，而不是把 morning 记号当成非法分钟数显示成「不提醒」', () => {
+    const body = assignmentsPages.examsPage(pageArgs('exam')).body;
+    assert.ok(body.includes('当天早上 7 点'), '考试卡片的提醒标签里丢了「当天早上 7 点」');
+    assert.ok(!body.includes('不提醒'), 'morning 记号被显示成了「不提醒」—— 意思正好说反');
   });
 
   test('★ 打勾完成还在（剩下的"状态"就是卡片左边那个勾选框）', () => {

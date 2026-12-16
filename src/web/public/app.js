@@ -887,6 +887,18 @@ function paintCheckBox(box, isDone) {
   if (card) card.classList.toggle('is-done', isDone);
   const taskTitle = box.closest('.task')?.querySelector('.task__title');
   if (taskTitle) taskTitle.classList.toggle('is-done', isDone);
+
+  // ---- 状态文字即时更新 ----
+  // 卡片/任务行里同时渲染了「紧急程度」和「已完成」两个徽标（见 assignments.js /
+  // courses.js），这里在**同一帧**里切换它们：勾上 → 紧急度隐、已完成显；
+  // 取消 → 反过来。不等接口回来，也不用等刷新。
+  // ⚠️ 只靠划线和颜色变淡是不够的：色弱、黑白打印、或者扫一眼的时候，
+  //    「已完成」这三个字才是可靠的状态表达。
+  const scope = box.closest('.assignment, .task');
+  if (scope) {
+    for (const el of scope.querySelectorAll('[data-done-badge]')) el.hidden = !isDone;
+    for (const el of scope.querySelectorAll('[data-urgency-badge]')) el.hidden = isDone;
+  }
 }
 
 /**

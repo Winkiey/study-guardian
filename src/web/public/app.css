@@ -30,87 +30,96 @@
 :root {
   color-scheme: light;
 
-  /* ---- 主色：靛蓝 ----
-     从亮蓝(#3a63e8)换成靛蓝。差别不在"好不好看"：亮蓝是浏览器默认链接色、
-     也是无数后台模板的默认色，大面积铺开后整站会显得像通用脚手架。
-     靛蓝偏紫一点、饱和度低一点，同一个页面上更"安静"，也更像有品牌的东西。
+  /* ---- 2026-12 视觉改版：往「苹果官网」那一档靠 ----
+     参考的是它的**文字层级、色彩和质感**，不是照搬品牌：
+       · 底色用近白/浅灰（#f5f5f7 那一档），白色面板压在上面；
+       · 层次靠**发丝级分隔线**（1px 浅灰）和留白，**不再靠阴影堆** ——
+         阴影只留给真正浮在页面上的东西（弹窗、确认条、toast、下拉候选）；
+       · 全站仍然只有一个强调色（靛蓝），而且用得更省：链接、主按钮、焦点环、
+         选中态；其余都交给中性灰。状态色（过期/临近/完成）只用于文字和徽标，
+         而且永远配着文字（「已过期」「已完成」），不靠颜色单独表意；
+       · 圆角分两套：操作件是胶囊，输入框 10px，卡片 18px，弹窗 20px；
+       · 字重收敛到 400 / 500 / 600 / 700 四档，不再用 520/560/640 这类半档值
+         （中文回退字体常常只有 Regular/Bold，半档值最后取哪一档是猜的）。
+     改色值前请先跑 npm test —— tests/design-tokens.test.js 会按「最差底色」
+     重新算对比度；下面这些值都是按它调过的。 */
 
+  /* ---- 主色：靛蓝（全站唯一的强调色） ----
      ⚠️ 分两个令牌是有意的，别合并：
        --c-primary        给文字、图标、边框用。
        --c-primary-solid  给按钮背景用 —— 它上面要压白字。
      深色模式下这两个值必然分家：主色要**变亮**才看得清，而按钮底要**够深**
-     才压得住白字。实测深色 --c-primary(#9192ff) 当按钮底时白字只有 2.71:1，
-     远低于 4.5 —— 所以它只能当文字色，按钮底必须另给一个值。
-     （设计稿如果只给一个 primary 又要求它同时用于文字和按钮底，深色下一定翻车。） */
-  --c-primary: #5557c9;
-  --c-primary-solid: #5557c9;
-  --c-primary-solid-dark: #4547ae;
-  --c-primary-soft: rgba(85, 87, 201, 0.08);
-  --c-primary-ring: rgba(85, 87, 201, 0.26);
+     才压得住白字。（设计稿如果只给一个 primary 又要求它同时用于文字和按钮底，
+     深色下一定翻车。）
+     浅色下两者同值，是为了让「链接蓝」和「按钮蓝」看起来是同一个颜色。 */
+  --c-primary: #4c4fc2;
+  --c-primary-solid: #4c4fc2;
+  --c-primary-solid-dark: #3f42a8;
+  --c-primary-soft: rgba(76, 79, 194, 0.08);
+  --c-primary-ring: rgba(76, 79, 194, 0.24);
 
   /* ---- 语义色 ----
      ⚠️ 这一组值不是随便挑的，两条硬约束：
      1. 它们会被当**文字**用（.badge--success、.text-danger、.stat--danger……），
         压在白底、灰底、浅色底上都必须 ≥4.5:1。
-     2. 每个色还会以 10% 透明度铺成自己的浅底（徽标背景），那层浅底再叠在
+     2. 每个色还会以约 10% 透明度铺成自己的浅底（徽标背景），那层浅底再叠在
         **最深的那层灰面板**上 —— 这是最差的一种组合，也必须 ≥4.5:1。
-     按原来的值（success #0d9463 / danger #d93b30）第 2 条是过不去的：
-     success 只有 3.45:1、danger 4.06:1 —— 全是 12px 的小徽标在用。
-     现在这三个值在「自己浅底 + 最深灰面板」这种最差情况下分别是
-     4.65 / 4.66 / 4.52。改之前请重新算，别只对着白底算。 */
-  --c-success: #14704f;
-  --c-success-solid: #14704f;
-  --c-success-soft: rgba(20, 112, 79, 0.11);
-  --c-warn: #8e5305;
-  --c-warn-solid: #8e5305;
-  --c-warn-soft: rgba(142, 83, 5, 0.12);
-  --c-danger: #b23a46;
-  --c-danger-solid: #b23a46;
-  --c-danger-soft: rgba(178, 58, 70, 0.10);
+     当前值在「自己浅底 + 最深灰面板」这种最差情况下分别是 4.80 / 4.86 / 4.85。
+     改之前请重新算，别只对着白底算。 */
+  --c-success: #126b4b;
+  --c-success-solid: #126b4b;
+  --c-success-soft: rgba(18, 107, 75, 0.10);
+  --c-warn: #855000;
+  --c-warn-solid: #855000;
+  --c-warn-soft: rgba(133, 80, 0, 0.11);
+  --c-danger: #a63340;
+  --c-danger-solid: #a63340;
+  --c-danger-soft: rgba(166, 51, 64, 0.10);
 
-  /* ---- 中性色 ----
-     底色偏中性偏冷一点点(#f5f7fa)，靠 1px 边框和极淡阴影把卡片托起来 ——
-     不再靠"把底色压深"来制造层次，那样整页会显得发闷。 */
-  --c-bg: #f5f7fa;
+  /* ---- 中性色（近白 / 浅灰那一档） ----
+     底 #f5f5f7、面板白、发丝线 #e5e5ea、重一档的分隔线 #d2d2d7。
+     主文字 #1d1d1f 不是纯黑 —— 纯黑压在浅灰上会显得生硬；
+     二级/三级文字依次变浅，但三级色仍按「最深那层灰面板」算过 ≥4.5:1（5.05）。 */
+  --c-bg: #f5f5f7;
   --c-surface: #ffffff;
-  --c-surface-2: #fafbfd;
-  --c-surface-3: #eef2f7;
-  --c-border: #dfe5ee;
-  --c-border-strong: #c8d1de;
-  --c-text: #172033;
-  --c-text-2: #465268;
+  --c-surface-2: #fbfbfd;
+  --c-surface-3: #ececf0;
+  --c-border: #e5e5ea;
+  --c-border-strong: #d2d2d7;
+  --c-text: #1d1d1f;
+  --c-text-2: #4a4a52;
   /* 三级文字（日期、占位符、教室、底部导航标签……）。
      ⚠️ 这个值必须按它**能落到的最深那层底色**算，不是按白底算。
         浅色模式下最深的是 --c-surface-3，而且它还会被叠在语义色的浅底下面
         （徽标 = 色 + 10% 透明，再叠在灰面板上）。
-     当前值 #5d6577 在最差组合下仍有 5.20:1，而观感上明显比正文浅
-     （正文 ≈14.5:1、二级 ≈7.0:1）。改之前请重算这一档。 */
-  --c-text-3: #5d6577;
+     当前值 #63636b 在最差组合下仍有 5.05:1，而观感上明显比正文浅
+     （正文 ≈15.7:1、二级 ≈8.1:1）。改之前请重算这一档。 */
+  --c-text-3: #63636b;
 
-  /* 叠加层（弹窗遮罩、图片角标） */
-  --c-overlay: rgba(14, 17, 23, 0.48);
+  /* 叠加层（弹窗遮罩、图片角标）。弹窗遮罩不用毛玻璃：一层干净的半透明黑
+     比「整屏模糊」更安静，也不会在低端机上掉帧。 */
+  --c-overlay: rgba(0, 0, 0, 0.40);
   --c-on-dark: #ffffff;
 
   /* ---- 圆角 ----
-     收一档回来。上一版最大到 28px，配上大阴影会有点"气泡感"；
-     现在卡片 16px、输入框和按钮 12px，再大的容器才用 22px。
-     圆角越小越"工具"、越大越"消费级"，这一档是两者中间。 */
-  --radius-xs: 8px;
-  --radius-sm: 12px;
-  --radius: 16px;
-  --radius-lg: 22px;
-  --radius-xl: 28px;
+     两套语言：**操作件是胶囊**（按钮、筛选、标签、搜索框），**容器是圆角矩形**
+     （输入框 10px、卡片 18px、弹窗 20px）。 */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 20px;
   --radius-pill: 999px;
 
   /* ---- 阴影 ----
-     分层叠出来的阴影比单层大阴影更「薄」，是高级感的来源之一：
-     一层画接触面的暗，一层画扩散，一层画环境光。
-     这一版把扩散层明显加大：卡片真正「浮」起来，而不是贴一张灰边。 */
-  --shadow-xs: 0 1px 2px rgba(15, 18, 26, 0.04);
-  --shadow-sm: 0 1px 2px rgba(15, 18, 26, 0.04), 0 4px 10px rgba(15, 18, 26, 0.05);
-  --shadow: 0 2px 5px rgba(15, 18, 26, 0.05), 0 12px 28px rgba(15, 18, 26, 0.09);
-  --shadow-lg: 0 8px 20px rgba(15, 18, 26, 0.07), 0 32px 72px rgba(15, 18, 26, 0.16);
-  --shadow-primary: 0 1px 2px rgba(43, 78, 201, 0.30), 0 6px 20px rgba(58, 99, 232, 0.30);
+     ⚠️ 这一版**刻意把卡片上的阴影拿掉了**：层次交给发丝线和底色差。
+     阴影只留给真正浮在页面之上的东西（弹窗、确认条、toast、下拉候选）——
+     不然「所有东西都浮着」等于谁都没浮。 */
+  --shadow-xs: 0 1px 1px rgba(0, 0, 0, 0.04);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.08);
+  --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.06), 0 18px 48px rgba(0, 0, 0, 0.16);
+  --shadow-primary: 0 1px 2px rgba(0, 0, 0, 0.08);
 
   /* ---- 尺寸 ----
      内容区放宽到 1280px：侧栏已经 264px，再窄的话桌面端两侧会空得发慌。 */
@@ -120,19 +129,20 @@
   --main-max: 1280px;
 
   /* ---- 字体 ----
-     系统字体栈：不引入网络字体，保证离线可用、首屏不闪。 */
-  --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text',
+     系统字体栈：不引入网络字体，保证离线可用、首屏不闪。
+     拉丁文/数字走 SF / Segoe UI，中文走苹方 / 雅黑。 */
+  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text',
     'Segoe UI', 'PingFang SC', 'HarmonyOS Sans SC', 'Source Han Sans SC',
     'Noto Sans CJK SC', 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif;
   --font-mono: 'SF Mono', ui-monospace, 'Cascadia Mono', 'JetBrains Mono',
     Consolas, 'Liberation Mono', monospace;
 
   /* ---- 动效 ----
-     只用来"解释状态变化"，不用来做装饰。三档时长各有分工：
+     只用来「解释状态变化」，不用来做装饰。三档时长各有分工：
        --fast    悬停、按下这类即时反馈，短到几乎感觉不到延迟
-       --normal  展开、切换、保存成功
-       --slow    弹窗进出这类幅度较大的位移
-     缓动统一成一条：起步快、收尾慢，看起来有"重量"。
+       --normal  筛选切换选中态、弹窗淡入、勾选反馈 —— 120–220ms 这一档
+       --slow    幅度较大的位移（卡片退场）
+     缓动统一成一条：起步快、收尾慢，看起来有「重量」。
      ⚠️ 全局的 prefers-reduced-motion 兜底在下面「3 · 基础」那一段。 */
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -152,11 +162,13 @@
   :root:not([data-theme='light']) {
     color-scheme: dark;
 
-    --c-primary: #9192ff;
-    --c-primary-solid: #5153c9;
-    --c-primary-solid-dark: #6062d8;
-    --c-primary-soft: rgba(145, 146, 255, 0.14);
-    --c-primary-ring: rgba(145, 146, 255, 0.32);
+    /* 深色沿用同一套中性灰（苹果深色那一档），只是明度倒过来：
+       底压到 #111113，面板靠「表面色逐级变亮」拉开层次。 */
+    --c-primary: #8f91ff;
+    --c-primary-solid: #4c4fc2;
+    --c-primary-solid-dark: #5b5ed6;
+    --c-primary-soft: rgba(143, 145, 255, 0.14);
+    --c-primary-ring: rgba(143, 145, 255, 0.32);
 
     --c-success: #4bc798;
     --c-success-solid: #1d7f5c;
@@ -164,40 +176,40 @@
     --c-warn: #e0a34a;
     --c-warn-solid: #8a5a12;
     --c-warn-soft: rgba(224, 163, 74, 0.14);
-    --c-danger: #f07983;
+    --c-danger: #f58b94;
     --c-danger-solid: #a83b44;
-    --c-danger-soft: rgba(240, 121, 131, 0.14);
+    --c-danger-soft: rgba(245, 139, 148, 0.14);
 
-    --c-bg: #0e1219;
-    --c-surface: #151b25;
-    --c-surface-2: #1a2230;
-    --c-surface-3: #1c2431;
-    --c-border: #293343;
-    --c-border-strong: #3a4659;
-    --c-text: #f3f6fa;
-    --c-text-2: #bbc4d2;
+    --c-bg: #111113;
+    --c-surface: #1c1c1e;
+    --c-surface-2: #242426;
+    --c-surface-3: #2c2c2e;
+    --c-border: #38383a;
+    --c-border-strong: #48484a;
+    --c-text: #f5f5f7;
+    --c-text-2: #c7c7cc;
     /* 深色模式下这一档要按**最亮**的那层底色算（底色越亮、差距越小）。
-       最差组合（落在最亮的 --c-surface-3 上）是 5.75:1。 */
-    --c-text-3: #929eb0;
+       最差组合（落在最亮的 --c-surface-3 上）是 5.42:1。 */
+    --c-text-3: #a1a1a6;
 
-    --c-overlay: rgba(0, 0, 0, 0.66);
+    --c-overlay: rgba(0, 0, 0, 0.62);
 
-    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.34);
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.36), 0 4px 10px rgba(0, 0, 0, 0.30);
-    --shadow: 0 2px 5px rgba(0, 0, 0, 0.36), 0 12px 28px rgba(0, 0, 0, 0.46);
-    --shadow-lg: 0 8px 20px rgba(0, 0, 0, 0.44), 0 32px 72px rgba(0, 0, 0, 0.62);
-    --shadow-primary: 0 1px 2px rgba(0, 0, 0, 0.45), 0 6px 20px rgba(63, 99, 224, 0.45);
+    --shadow-xs: 0 1px 1px rgba(0, 0, 0, 0.4);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.36);
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 10px 28px rgba(0, 0, 0, 0.5);
+    --shadow-lg: 0 2px 8px rgba(0, 0, 0, 0.5), 0 20px 56px rgba(0, 0, 0, 0.62);
+    --shadow-primary: 0 1px 2px rgba(0, 0, 0, 0.45);
   }
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --c-primary: #9192ff;
-  --c-primary-solid: #5153c9;
-  --c-primary-solid-dark: #6062d8;
-  --c-primary-soft: rgba(145, 146, 255, 0.14);
-  --c-primary-ring: rgba(145, 146, 255, 0.32);
+  --c-primary: #8f91ff;
+  --c-primary-solid: #4c4fc2;
+  --c-primary-solid-dark: #5b5ed6;
+  --c-primary-soft: rgba(143, 145, 255, 0.14);
+  --c-primary-ring: rgba(143, 145, 255, 0.32);
 
   --c-success: #4bc798;
   --c-success-solid: #1d7f5c;
@@ -205,27 +217,27 @@
   --c-warn: #e0a34a;
   --c-warn-solid: #8a5a12;
   --c-warn-soft: rgba(224, 163, 74, 0.14);
-  --c-danger: #f07983;
+  --c-danger: #f58b94;
   --c-danger-solid: #a83b44;
-  --c-danger-soft: rgba(240, 121, 131, 0.14);
+  --c-danger-soft: rgba(245, 139, 148, 0.14);
 
-  --c-bg: #0e1219;
-  --c-surface: #151b25;
-  --c-surface-2: #1a2230;
-  --c-surface-3: #1c2431;
-  --c-border: #293343;
-  --c-border-strong: #3a4659;
-  --c-text: #f3f6fa;
-  --c-text-2: #bbc4d2;
-  --c-text-3: #929eb0;
+  --c-bg: #111113;
+  --c-surface: #1c1c1e;
+  --c-surface-2: #242426;
+  --c-surface-3: #2c2c2e;
+  --c-border: #38383a;
+  --c-border-strong: #48484a;
+  --c-text: #f5f5f7;
+  --c-text-2: #c7c7cc;
+  --c-text-3: #a1a1a6;
 
-  --c-overlay: rgba(0, 0, 0, 0.66);
+  --c-overlay: rgba(0, 0, 0, 0.62);
 
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.34);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.36), 0 4px 10px rgba(0, 0, 0, 0.30);
-  --shadow: 0 2px 5px rgba(0, 0, 0, 0.36), 0 12px 28px rgba(0, 0, 0, 0.46);
-  --shadow-lg: 0 8px 20px rgba(0, 0, 0, 0.44), 0 32px 72px rgba(0, 0, 0, 0.62);
-  --shadow-primary: 0 1px 2px rgba(0, 0, 0, 0.45), 0 6px 20px rgba(63, 99, 224, 0.45);
+  --shadow-xs: 0 1px 1px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.36);
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 10px 28px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 2px 8px rgba(0, 0, 0, 0.5), 0 20px 56px rgba(0, 0, 0, 0.62);
+  --shadow-primary: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
 /* ==========================================================================
@@ -255,18 +267,11 @@ body {
   font-size: 15px;
   line-height: 1.7;
   color: var(--c-text);
-  /* 底色不再是死平的一块：极淡的一道径向光晕，让页面有「空间」而不是
-     「一张纸」。几乎察觉不到，但拿掉会觉得闷。
-     ⚠️ 以前这里是**两道**光晕（主色 + 一个紫色 --c-accent）。
-        紫色已经从令牌里删掉了：全站只留一个品牌色，两种色相的背景渐变
-        加上各处「蓝→紫」的按钮渐变，会让整站看起来像通用后台模板。
-        现在背景只有一种色相，靠明度差制造纵深。 */
+  /* 底色就是一层干净的近白浅灰（#f5f5f7），**没有**径向光晕/渐变。
+     2026-12 改版把它拿掉了：苹果那种质感靠的是近白底 + 白面板 + 发丝线
+     和字重层级；铺一层几乎看不见的光晕只是装饰，而且会让底色在不同位置
+     深浅不一，反而不干净。 */
   background-color: var(--c-bg);
-  background-image:
-    radial-gradient(1100px 520px at 12% -8%,
-      color-mix(in srgb, var(--c-primary) 6%, transparent), transparent 70%);
-  background-attachment: fixed;
-  background-repeat: no-repeat;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -277,14 +282,16 @@ body {
 
 h1, h2, h3, h4, h5, h6 {
   margin: 0;
-  font-weight: 660;
+  /* 标题用 600（半粗）而不是 700 或 660：中文在 600 下已经是清楚的粗体，
+     又不会像 700 那样糊成一团——「层级靠字号和留白拉开，不靠一味加粗」。 */
+  font-weight: 600;
   line-height: 1.25;
   /* 标题换行时按语义断行，避免最后一行只剩一个字 */
   text-wrap: balance;
 }
-h1 { letter-spacing: -0.028em; }
-h2 { letter-spacing: -0.016em; }
-h3 { letter-spacing: -0.010em; }
+h1 { letter-spacing: -0.020em; }
+h2 { letter-spacing: -0.012em; }
+h3 { letter-spacing: -0.008em; }
 
 p { margin: 0 0 0.6em; }
 p:last-child { margin-bottom: 0; }
@@ -401,13 +408,12 @@ hr { border: 0; border-top: 1px solid var(--c-border); margin: 18px 0; }
    颜色、字号类没有这个问题（属性不冲突），所以留在这一节。 */
 .icon { flex: 0 0 auto; vertical-align: -0.15em; }
 
-/* 小圆点（课程色标）。加一圈柔和外扩，让它看起来是「发光」而不是「贴纸」 */
+/* 小圆点（课程色标）：纯色小圆点，不加光晕（色标是"认课"的功能标记，不是装饰） */
 .dot {
   display: inline-block;
   width: 8px; height: 8px;
   border-radius: 50%;
   background: var(--dot-color, var(--c-primary));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dot-color, var(--c-primary)) 20%, transparent);
   margin-right: 6px;
   vertical-align: 1px;
 }
@@ -483,20 +489,18 @@ hr { border: 0; border-top: 1px solid var(--c-border); margin: 18px 0; }
 .brand {
   display: flex; align-items: center; gap: 12px;
   padding: 0 8px 6px;
-  font-size: 17px; font-weight: 680;
+  font-size: 17px; font-weight: 700;
   letter-spacing: -0.02em;
 }
 .brand__mark {
   display: grid; place-items: center;
   width: 38px; height: 38px;
-  border-radius: 12px;
+  /* 2026-12：方块去掉内高光和同色投影 —— 一个干净的靛蓝圆角方块就够了，
+     带光晕的图标块是"消费级 App"的味道，不像工具。 */
+  border-radius: var(--radius-sm);
   background: var(--c-primary-solid);
   color: #fff;
   flex: 0 0 auto;
-  /* 内高光 + 同色投影，让这个方块有体积感（不再用彩色渐变） */
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 4px 14px color-mix(in srgb, var(--c-primary-solid) 34%, transparent);
 }
 .brand__text { letter-spacing: -0.01em; }
 
@@ -506,45 +510,39 @@ hr { border: 0; border-top: 1px solid var(--c-border); margin: 18px 0; }
   position: relative;
   display: flex; align-items: center; gap: 12px;
   padding: 11px 14px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   color: var(--c-text-2);
   font-size: 14.5px;
-  font-weight: 540;
+  font-weight: 500;
   transition: background var(--transition), color var(--transition);
 }
 .nav__item:hover {
-  background: var(--c-surface-3);
+  background: var(--c-bg);
   color: var(--c-text);
   text-decoration: none;
 }
+/* 选中项：浅灰填充 + 深色文字 + 主色图标。不再用「主色淡底 + 左侧竖条」——
+   苹果那种侧栏就是一块安静的灰色选中块，彩色只留给图标这一处。 */
 .nav__item.is-active {
-  background: var(--c-primary-soft);
-  color: var(--c-primary);
-  font-weight: 660;
+  background: var(--c-surface-3);
+  color: var(--c-text);
+  font-weight: 600;
 }
-/* 选中项左侧竖条：比整块高亮更克制，也让「当前在哪」一眼可见 */
-.nav__item.is-active::before {
-  content: '';
-  position: absolute;
-  left: -18px; top: 50%;
-  width: 3px; height: 22px;
-  border-radius: 0 3px 3px 0;
-  background: var(--c-primary);
-  transform: translateY(-50%);
-}
-.nav__icon { display: grid; place-items: center; }
+.nav__item.is-active .nav__icon { color: var(--c-primary); }
+.nav__icon { display: grid; place-items: center; transition: color var(--transition); }
 .nav__badge {
   margin-left: auto;
   min-width: 20px; padding: 0 6px;
   background: var(--c-surface-3);
   color: var(--c-text-2);
   border-radius: var(--radius-pill);
-  font-size: 11.5px; font-weight: 640;
+  font-size: 11.5px; font-weight: 600;
   text-align: center;
   line-height: 18px;
   font-variant-numeric: tabular-nums;
 }
-.nav__item.is-active .nav__badge { background: var(--c-primary-solid); color: #fff; }
+/* 选中项整块已经是灰底了，角标不能再是灰底（会融进去），改用主色淡底 */
+.nav__item.is-active .nav__badge { background: var(--c-primary-soft); color: var(--c-primary); }
 
 .sidebar__footer {
   margin-top: auto;
@@ -557,20 +555,22 @@ hr { border: 0; border-top: 1px solid var(--c-border); margin: 18px 0; }
   display: flex; align-items: center; gap: 9px;
   padding: 8px 10px;
   border-radius: var(--radius-sm);
-  background: var(--c-surface-2);
+  background: var(--c-surface);
   border: 1px solid var(--c-border);
 }
+/* 头像占位用主色淡底 + 主色首字母，而不是一整块实心靛蓝：
+   侧栏底下这块不该比导航还抢眼。 */
 .user-chip__avatar {
   display: grid; place-items: center;
   width: 26px; height: 26px;
   border-radius: 50%;
-  background: var(--c-primary-solid);
-  color: #fff;
-  font-size: 12.5px; font-weight: 640;
+  background: var(--c-primary-soft);
+  color: var(--c-primary);
+  font-size: 12.5px; font-weight: 600;
   flex: 0 0 auto;
 }
 .user-chip__name {
-  font-weight: 540;
+  font-weight: 500;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .logout-form { margin: 0; }
@@ -639,7 +639,7 @@ hr { border: 0; border-top: 1px solid var(--c-border); margin: 18px 0; }
   margin: 0 0 6px -8px;
   border-radius: var(--radius-sm);
   color: var(--c-text-2);
-  font-size: 13.5px; font-weight: 560;
+  font-size: 13.5px; font-weight: 500;
   text-decoration: none;
 }
 .back-link:hover { background: var(--c-surface-3); color: var(--c-primary); text-decoration: none; }
@@ -664,7 +664,7 @@ hr { border: 0; border-top: 1px solid var(--c-border); margin: 18px 0; }
 }
 .page-title {
   font-size: 32px;
-  letter-spacing: -0.032em;
+  letter-spacing: -0.020em;
   font-weight: 700;
   line-height: 1.15;
 }
@@ -676,22 +676,12 @@ hr { border: 0; border-top: 1px solid var(--c-border); margin: 18px 0; }
    ========================================================================== */
 .card {
   position: relative;
+  /* 2026-12：卡片不再"浮"起来 —— 去掉投影和顶边高光，只留 1px 发丝线。
+     层次靠「浅灰底上的白面板」这一层色差，干净，也跟苹果那种页面一致。 */
   background: var(--c-surface);
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
   overflow: hidden;
-}
-/* 顶边一道极淡的高光，模拟「受光面」。很轻，但卡片会显得不那么扁 */
-.card::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 1px;
-  background: linear-gradient(90deg,
-    transparent, color-mix(in srgb, var(--c-text) 7%, transparent) 18%,
-    color-mix(in srgb, var(--c-text) 7%, transparent) 82%, transparent);
-  pointer-events: none;
 }
 .card + .card { margin-top: 20px; }
 .card__head {
@@ -699,9 +689,9 @@ hr { border: 0; border-top: 1px solid var(--c-border); margin: 18px 0; }
   gap: 12px;
   padding: 18px 26px;
   border-bottom: 1px solid var(--c-border);
-  background: var(--c-surface-2);
+  background: var(--c-surface);
 }
-.card__title { font-size: 16px; font-weight: 660; letter-spacing: -0.014em; }
+.card__title { font-size: 16px; font-weight: 600; letter-spacing: -0.014em; }
 .card__actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .card__body { padding: 26px; }
 .card__body--flush { padding: 0; }
@@ -731,44 +721,34 @@ hr { border: 0; border-top: 1px solid var(--c-border); margin: 18px 0; }
   background: var(--c-surface);
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
   color: inherit;
   overflow: hidden;
-  transition: border-color var(--transition), transform var(--transition-slow), box-shadow var(--transition-slow);
+  transition: border-color var(--transition);
 }
 a.stat:hover {
   text-decoration: none;
   border-color: var(--c-border-strong);
-  transform: translateY(-3px);
-  box-shadow: var(--shadow);
 }
 .stat__label {
   font-size: 13px; color: var(--c-text-2);
-  font-weight: 540;
+  font-weight: 500;
 }
 /* 统计数字是整个总览页的视觉重心，直接放到 34px。
-   数字一大，卡片就不再是「一堆小格子」，页面立刻有了主次。 */
+   数字一大，卡片就不再是「一堆小格子」，页面立刻有了主次。
+   字重 600（不是 700）：数字用半粗，粗黑会显得笨。 */
 .stat__value {
-  font-size: 34px; font-weight: 700;
+  font-size: 34px; font-weight: 600;
   letter-spacing: -0.038em;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
-.stat__value--text { font-size: 18px; font-weight: 640; letter-spacing: -0.018em; }
+.stat__value--text { font-size: 18px; font-weight: 600; letter-spacing: -0.018em; }
 .stat__hint { font-size: 12.5px; color: var(--c-text-3); }
 
-/* 用「左侧色条」代替原来的实心 3px 边框：有颜色提示但不割裂。
-   色条是纯色，不是渐变 —— 3px 宽的地方做渐变只会显脏。 */
-.stat::before {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  background: var(--stat-accent, transparent);
-}
-.stat--primary { --stat-accent: var(--c-primary); }
-.stat--warn { --stat-accent: var(--c-warn); }
-.stat--danger { --stat-accent: var(--c-danger); }
+/* 以前这里有一条 3px 的彩色左边条（--stat-accent）。
+   2026-12 拿掉了：一排四张统计卡各顶一条彩条，像仪表盘模板；
+   而现在「已过期 / 今天截止」这些**标签本身就是文字**，颜色只用来给
+   数字加一点强调（下面两条），不承担"这是什么状态"的职责。 */
 .stat--danger .stat__value { color: var(--c-danger); }
 .stat--warn .stat__value { color: var(--c-warn); }
 
@@ -795,21 +775,26 @@ a.stat:hover {
   color: var(--c-primary);
   font: inherit;
   font-size: 13.5px;
-  font-weight: 540;
+  font-weight: 500;
   cursor: pointer;
   text-decoration: none;
   border-radius: var(--radius-xs);
   transition: color var(--transition), background var(--transition);
 }
 .link:hover { color: var(--c-primary); text-decoration: underline; }
-.link:focus-visible { outline: 2px solid var(--c-primary-ring); outline-offset: 2px; }
+/* 焦点环统一成「2px 实心主色 + 2px 外扩」，和全局 :focus-visible 及按钮一致；
+   以前这里是半透明的 --c-primary-ring，键盘焦点几乎看不见。 */
+.link:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }
 
+/* 按钮统一成**胶囊**（苹果官网那种 CTA 的形状），和筛选/标签/搜索框同一套语言。
+   边框 1px 透明占位保留 —— 移动端点击目标高度是按「内边距 + 边框」估的，
+   拿掉边框会让小按钮矮 2px（tests/modal-and-touch.test.js 盯着这一条）。 */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   padding: 10px 18px;
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  font: inherit; font-size: 14px; font-weight: 580;
+  border-radius: var(--radius-pill);
+  font: inherit; font-size: 14px; font-weight: 600;
   letter-spacing: -0.006em;
   cursor: pointer;
   white-space: nowrap;
@@ -821,26 +806,27 @@ a.stat:hover {
 /* 按下时轻微下沉，给一点「实体按键」的手感 */
 .btn:active:not(:disabled) { transform: translateY(0.5px) scale(0.988); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }
 
+/* 实心主按钮：纯色 + 白字，没有内高光、也没有彩色光晕。
+   Apple 的实心按钮就是一块干净的颜色（hover 只换深浅）。 */
 .btn--primary {
   background: var(--c-primary-solid);
   color: #fff;
-  /* 顶部内高光让实心按钮不至于像一块纯色塑料 */
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), var(--shadow-xs);
+  box-shadow: none;
 }
 .btn--primary:hover:not(:disabled) {
   background: var(--c-primary-solid-dark);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), var(--shadow-primary);
 }
 
+/* 次按钮：白底 + 发丝边框，不再额外加投影（投影只留给浮层） */
 .btn--outline {
   background: var(--c-surface);
   border-color: var(--c-border-strong);
   color: var(--c-text);
-  box-shadow: var(--shadow-xs);
 }
 .btn--outline:hover:not(:disabled) {
-  background: var(--c-surface-2);
+  background: var(--c-bg);
   border-color: var(--c-text-3);
 }
 
@@ -849,13 +835,13 @@ a.stat:hover {
 
 .btn--danger {
   background: var(--c-danger-solid); color: #fff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), var(--shadow-xs);
+  box-shadow: none;
 }
 .btn--danger:hover:not(:disabled) { filter: brightness(0.94); }
 .btn--danger-ghost { background: transparent; color: var(--c-danger); }
 .btn--danger-ghost:hover:not(:disabled) { background: var(--c-danger-soft); }
 
-.btn--sm { padding: 6px 13px; font-size: 13px; border-radius: var(--radius-xs); }
+.btn--sm { padding: 6px 13px; font-size: 13px; border-radius: var(--radius-pill); }
 .btn--block { width: 100%; }
 .btn--icon { padding: 9px; }
 .btn--icon.btn--sm { padding: 7px; }
@@ -869,14 +855,15 @@ a.stat:hover {
   display: inline-flex; align-items: center; gap: 4px;
   padding: 2.5px 10px;
   border-radius: var(--radius-pill);
-  font-size: 12px; font-weight: 640;
+  font-size: 12px; font-weight: 600;
   letter-spacing: 0.002em;
   background: var(--c-surface-3);
   color: var(--c-text-2);
   white-space: nowrap;
-  /* 一圈同色描边，让徽章边缘不至于糊在背景里 */
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
 }
+/* 徽章一律「文字 + 极浅同色底」，不加描边、不加投影。
+   颜色只是辅助：徽章里**永远有字**（已过期 / 已完成 / 高优先级…），
+   色弱或打印成黑白也读得出来。 */
 .badge--primary { background: var(--c-primary-soft); color: var(--c-primary); }
 .badge--success { background: var(--c-success-soft); color: var(--c-success); }
 .badge--warn { background: var(--c-warn-soft); color: var(--c-warn); }
@@ -906,13 +893,13 @@ a.stat:hover {
 .field--grow { flex: 1 1 200px; }
 .field--narrow { width: 100px; }
 .field__label {
-  font-size: 13px; font-weight: 620; color: var(--c-text-2);
+  font-size: 13px; font-weight: 600; color: var(--c-text-2);
   letter-spacing: 0.002em;
 }
 .field__req { color: var(--c-danger); margin-left: 2px; }
 .field__help { font-size: 12.5px; color: var(--c-text-3); margin: 0; line-height: 1.6; }
 .field__help a { color: var(--c-primary); }
-.field__help strong { color: var(--c-text-2); font-weight: 620; }
+.field__help strong { color: var(--c-text-2); font-weight: 600; }
 /* 「警告版」的字段说明：用在「你这么做是**确定无效**的」这种地方
    （例：学校没从名单里选过时，勾「公开给同校」谁也看不到）。
    ⚠️ 用 --c-warn 而不是随手挑一个橙色：design-tokens 的测试已经验过
@@ -980,7 +967,7 @@ a.stat:hover {
   overflow: hidden;
   background: var(--c-primary-soft);
   color: var(--c-primary);
-  font-size: 24px; font-weight: 640;
+  font-size: 24px; font-weight: 600;
 }
 .avatar-edit__actions { flex: 1 1 220px; min-width: 0; }
 
@@ -1053,7 +1040,7 @@ a.stat:hover {
   color: inherit;
 }
 .community-card__body:hover { background: var(--c-surface-3); text-decoration: none; }
-.community-card__title { font-weight: 560; font-size: 14px; }
+.community-card__title { font-weight: 500; font-size: 14px; }
 .community-card__info { font-size: 12px; color: var(--c-text-3); }
 
 /* 圆形头像：有图显示图，没有就显示首字母 */
@@ -1064,7 +1051,7 @@ a.stat:hover {
   object-fit: cover;
   background: var(--c-primary-soft);
   color: var(--c-primary);
-  font-size: 14px; font-weight: 620;
+  font-size: 14px; font-weight: 600;
   overflow: hidden;
 }
 
@@ -1079,12 +1066,12 @@ a.stat:hover {
 }
 .alumni-chip:hover { border-color: var(--c-border-strong); text-decoration: none; }
 .alumni-chip__body { display: flex; flex-direction: column; min-width: 0; }
-.alumni-chip__name { font-size: 13px; font-weight: 560; }
+.alumni-chip__name { font-size: 13px; font-weight: 500; }
 .alumni-chip__meta { font-size: 11.5px; color: var(--c-text-3); }
 
 /* 校友页顶部 */
 .alumni-profile { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
-.alumni-profile__name { font-size: 17px; font-weight: 640; margin-bottom: 6px; }
+.alumni-profile__name { font-size: 17px; font-weight: 600; margin-bottom: 6px; }
 
 /* ---- 批量操作条 ----
    放在列表**下面**而不是上面：先看完有哪些资料、再决定批量改什么，
@@ -1138,8 +1125,7 @@ a.stat:hover {
   color: var(--c-text);
   font: inherit; font-size: 14.5px;
   transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
-  /* 输入框内陷一点，视觉上「可以往里写」 */
-  box-shadow: inset 0 1px 2px rgba(16, 19, 26, 0.03);
+  /* 不再内陷投影：苹果的输入框就是白底 + 发丝边框，凹进去反而显脏。 */
 }
 .input:hover:not(:focus) { border-color: var(--c-text-3); }
 /* ⚠️ 这里必须自己去掉 outline，然后**补一个等价的可见环**。
@@ -1177,7 +1163,7 @@ select.input { cursor: pointer; }
   user-select: none;
 }
 .check input { width: 15px; height: 15px; accent-color: var(--c-primary-solid); cursor: pointer; }
-.check--switch span { font-weight: 550; }
+.check--switch span { font-weight: 500; }
 
 .chip-group { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
@@ -1185,6 +1171,7 @@ select.input { cursor: pointer; }
   padding: 5px 11px;
   border: 1px solid var(--c-border-strong);
   border-radius: var(--radius-pill);
+  background: var(--c-surface);
   font-size: 12.5px;
   cursor: pointer;
   user-select: none;
@@ -1195,7 +1182,7 @@ select.input { cursor: pointer; }
   background: var(--c-primary-soft);
   border-color: var(--c-primary);
   color: var(--c-primary);
-  font-weight: 620;
+  font-weight: 600;
 }
 .chip input { width: 13px; height: 13px; accent-color: var(--c-primary-solid); margin: 0; }
 
@@ -1239,7 +1226,15 @@ select.input { cursor: pointer; }
 }
 .toolbar__spacer { flex: 1 1 auto; }
 
-/* 筛选标签：改成「胶囊 + 底部指示」的样式，比整块填充更轻 */
+/* 筛选标签：分段控件（浅灰轨道 + 白色滑块）。胶囊跟按钮、标签是同一套语言。
+   ── 动效（只解释状态变化，不装饰）──────────────────────────────────
+   · 选中/未选中之间走 180ms 过渡：底色、文字色、白底和阴影一起变；
+   · 点筛选链接跳过来、或点设置页「外观」按钮换选项时，滑块做一个 160ms 的
+     淡入 + 轻微放大 —— 这是「现在选中变成这一项了」的反馈，不是入场动画；
+   · 按下去的 0.97 缩放 120ms，给一个即时反馈；
+   · 系统开了「减弱动态效果」时，上面这些会被全局兜底压成瞬时。
+   ⚠️ 手机上 .filter-tabs 的 gap 是 6px、.filter-tab 的 padding 是 9px 16px
+      （见「响应式」一节，测试钉着那两个值），这里不要动。 */
 .filter-tabs {
   display: flex; gap: 3px; flex-wrap: wrap;
   padding: 3px;
@@ -1250,8 +1245,12 @@ select.input { cursor: pointer; }
   padding: 5px 14px;
   border-radius: var(--radius-pill);
   color: var(--c-text-2);
-  font-size: 13px; font-weight: 540;
-  transition: background var(--transition), color var(--transition), box-shadow var(--transition);
+  font-size: 13px; font-weight: 500;
+  transition:
+    background var(--normal) var(--ease),
+    color var(--normal) var(--ease),
+    box-shadow var(--normal) var(--ease),
+    transform var(--fast) var(--ease);
 }
 /* 这个分段控件原来只用在 `<a>` 上（筛选标签是链接）。
    设置页的「外观」要的是**按钮** —— 选了立刻生效、不发请求。
@@ -1264,15 +1263,22 @@ button.filter-tab {
   background: transparent;
   font: inherit;
   font-size: 13px;
-  font-weight: 540;
+  font-weight: 500;
   cursor: pointer;
 }
-.filter-tab:hover { background: color-mix(in srgb, var(--c-surface) 70%, transparent); text-decoration: none; }
+.filter-tab:hover { background: color-mix(in srgb, var(--c-surface) 62%, transparent); text-decoration: none; }
+.filter-tab:active { transform: scale(0.97); }
+.filter-tab:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }
 .filter-tab.is-active {
   background: var(--c-surface);
   color: var(--c-text);
-  font-weight: 620;
-  box-shadow: var(--shadow-xs);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+  animation: filter-pill-in 160ms var(--ease-out);
+}
+@keyframes filter-pill-in {
+  from { opacity: 0.6; transform: scale(0.94); }
+  to { opacity: 1; transform: none; }
 }
 .tab-count { opacity: 0.6; font-size: 11.5px; font-variant-numeric: tabular-nums; }
 
@@ -1283,7 +1289,7 @@ button.filter-tab {
 .table th {
   text-align: left;
   padding: 9px 12px;
-  font-size: 11.5px; font-weight: 640;
+  font-size: 11.5px; font-weight: 600;
   letter-spacing: 0.03em;
   color: var(--c-text-3);
   text-transform: uppercase;
@@ -1316,6 +1322,10 @@ button.filter-tab {
 /* ==========================================================================
    13 · 提示条
    ========================================================================== */
+/* 提示条：2026-12 把它从「整块有色底」调成「白底 + 发丝线 + 一点同色底」。
+   以前那条「还没设置提醒渠道」是整块米黄色，压在最上面像一块旧胶带；
+   现在底色只混 7% 左右，颜色主要落在图标和边框上。文字仍是正文色，
+   读起来和普通文字一样清楚。 */
 .notice {
   display: flex; gap: 12px;
   padding: 14px 16px;
@@ -1332,17 +1342,17 @@ button.filter-tab {
 .notice__body p:last-child { margin-bottom: 0; }
 .notice--info {
   border-color: color-mix(in srgb, var(--c-primary) 26%, var(--c-border));
-  background: var(--c-primary-soft);
+  background: color-mix(in srgb, var(--c-primary) 5%, var(--c-surface));
 }
 .notice--info .notice__icon { color: var(--c-primary); }
 .notice--warn {
   border-color: color-mix(in srgb, var(--c-warn) 30%, var(--c-border));
-  background: var(--c-warn-soft);
+  background: color-mix(in srgb, var(--c-warn) 7%, var(--c-surface));
 }
 .notice--warn .notice__icon { color: var(--c-warn); }
 .notice--error {
   border-color: color-mix(in srgb, var(--c-danger) 30%, var(--c-border));
-  background: var(--c-danger-soft);
+  background: color-mix(in srgb, var(--c-danger) 7%, var(--c-surface));
 }
 .notice--error .notice__icon { color: var(--c-danger); }
 
@@ -1356,13 +1366,12 @@ button.filter-tab {
 .empty__icon {
   display: grid; place-items: center;
   width: 72px; height: 72px;
-  border-radius: 24px;
+  border-radius: var(--radius-lg);
   background: var(--c-surface-3);
   color: var(--c-text-3);
   margin-bottom: 8px;
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--c-surface) 80%, transparent);
 }
-.empty__title { font-size: 18px; font-weight: 660; letter-spacing: -0.018em; }
+.empty__title { font-size: 18px; font-weight: 600; letter-spacing: -0.018em; }
 .empty__desc { color: var(--c-text-2); max-width: 460px; font-size: 14px; }
 .empty__action { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 12px; }
 
@@ -1374,7 +1383,6 @@ button.filter-tab {
   background: var(--c-surface-3);
   border-radius: var(--radius-pill);
   overflow: hidden;
-  box-shadow: inset 0 1px 2px rgba(16, 19, 26, 0.05);
 }
 .progress--sm { height: 5px; }
 .progress__bar {
@@ -1409,7 +1417,7 @@ button.filter-tab {
 }
 .timeline__time {
   font-family: var(--font-mono);
-  font-size: 12.5px; font-weight: 620;
+  font-size: 12.5px; font-weight: 600;
   color: var(--c-text-2);
   flex: 0 0 48px;
   font-variant-numeric: tabular-nums;
@@ -1449,8 +1457,8 @@ button.filter-tab {
   width: 22px; height: 22px;
   padding: 0;
   border: 1.5px solid var(--c-border-strong);
-  border-radius: 7px;
-  background: transparent;
+  border-radius: var(--radius-xs);
+  background: var(--c-surface);
   color: #fff;
   cursor: pointer;
   transition: background var(--transition), border-color var(--transition), transform 100ms var(--ease);
@@ -1476,7 +1484,8 @@ button.filter-tab {
 .sg-check__mark path {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  transition: stroke-dashoffset 260ms cubic-bezier(0.65, 0, 0.35, 1);
+  /* 180ms：落在 120–220ms 那一档。勾要「立刻画完」，拖到 300ms 就像卡了一下 */
+  transition: stroke-dashoffset 180ms cubic-bezier(0.65, 0, 0.35, 1);
 }
 .sg-check__box.is-done .sg-check__mark path { stroke-dashoffset: 0; }
 
@@ -1524,8 +1533,8 @@ button.filter-tab {
 /* ---------- 卡片：闪一下 → 退场 ---------- */
 .assignment.is-flashing {
   border-color: var(--c-success);
-  box-shadow: 0 0 0 3.5px var(--c-success-soft), var(--shadow);
-  animation: sg-card-flash 620ms ease-out;
+  box-shadow: 0 0 0 3px var(--c-success-soft);
+  animation: sg-card-flash 520ms ease-out;
 }
 /* 紧凑行（课程详情页）没有边框圆角，套绿色柔光会显得很突兀，
    所以只用底色和底线变色来提示 */
@@ -1541,15 +1550,15 @@ button.filter-tab {
 }
 
 .assignment.is-leaving {
-  transition: opacity 240ms ease-in, transform 240ms ease-in;
+  transition: opacity 200ms ease-in, transform 200ms ease-in;
   opacity: 0;
-  transform: translateX(28px) scale(0.97);
+  transform: translateX(16px);
   pointer-events: none;
 }
 .task.is-leaving {
-  transition: opacity 200ms ease-in, transform 200ms ease-in;
+  transition: opacity 180ms ease-in, transform 180ms ease-in;
   opacity: 0;
-  transform: translateX(20px);
+  transform: translateX(12px);
   pointer-events: none;
 }
 
@@ -1577,12 +1586,12 @@ button.filter-tab {
 }
 .check-confirm.is-above { transform-origin: bottom left; }
 
-.check-confirm__ask { font-size: 13.5px; font-weight: 620; color: var(--c-text); letter-spacing: -0.006em; }
+.check-confirm__ask { font-size: 13.5px; font-weight: 600; color: var(--c-text); letter-spacing: -0.006em; }
 .check-confirm__hint {
   margin-top: 3px;
   font-size: 12px;
   color: var(--c-warn);
-  font-weight: 540;
+  font-weight: 500;
 }
 .check-confirm__actions { display: flex; gap: 6px; margin-top: 11px; }
 
@@ -1606,7 +1615,7 @@ button.filter-tab {
 .task__main:hover { text-decoration: none; }
 .task__main:hover .task__title { color: var(--c-primary); }
 .task__title {
-  font-weight: 520;
+  font-weight: 500;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   transition: color var(--transition);
 }
@@ -1622,22 +1631,27 @@ button.filter-tab {
   background: var(--c-surface);
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  transition: border-color var(--transition), box-shadow var(--transition), transform var(--transition);
+  /* 没有投影：白卡片压在浅灰底上，1px 发丝线就够了。 */
+  transition: border-color var(--transition), background var(--transition);
 }
 .assignment:hover {
   border-color: var(--c-border-strong);
-  box-shadow: var(--shadow-sm);
 }
 .assignment.is-highlight {
   border-color: var(--c-primary);
-  box-shadow: 0 0 0 3.5px var(--c-primary-ring);
+  box-shadow: 0 0 0 3px var(--c-primary-ring);
 }
-.assignment.is-done { opacity: 0.58; }
+/* 完成态：整块压成极浅灰 + 标题划线 + 出现「已完成」文字徽标。
+   ⚠️ 以前是 opacity: 0.58 —— 那样「已完成」这三个字也跟着变淡，
+      而现在完成状态**必须靠文字表达**（不能只靠灰色和划线），所以别再用 opacity。 */
+.assignment.is-done {
+  background: var(--c-surface-2);
+  border-color: var(--c-border);
+}
 .assignment__left { padding-top: 2px; }
 .assignment__body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .assignment__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.assignment__title { font-size: 15px; font-weight: 620; letter-spacing: -0.010em; }
+.assignment__title { font-size: 15px; font-weight: 600; letter-spacing: -0.010em; }
 .assignment.is-done .assignment__title { text-decoration: line-through; color: var(--c-text-3); }
 .assignment__badges { display: flex; gap: 6px; flex-wrap: wrap; }
 .assignment__meta { display: flex; gap: 15px; flex-wrap: wrap; font-size: 12.5px; color: var(--c-text-2); }
@@ -1651,20 +1665,21 @@ button.filter-tab {
 }
 .assignment__actions { margin-left: auto; display: flex; gap: 4px; }
 
-.reminder-tags { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+/* 提醒方式：中性灰胶囊（以前用主色淡底，一条卡片上挂三四个蓝标签太吵） */
+.reminder-tags { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; color: var(--c-text-3); }
 .reminder-tag {
   padding: 1.5px 8px;
-  background: var(--c-primary-soft);
-  color: var(--c-primary);
+  background: var(--c-surface-3);
+  color: var(--c-text-2);
   border-radius: var(--radius-pill);
   font-size: 11.5px;
-  font-weight: 620;
+  font-weight: 500;
 }
 
 /* 分组标题 */
 .group { margin-bottom: 26px; }
 .group__head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 11px; }
-.group__title { font-size: 15px; font-weight: 640; letter-spacing: -0.010em; }
+.group__title { font-size: 15px; font-weight: 600; letter-spacing: -0.010em; }
 .group__count {
   display: inline-block;
   padding: 0 8px;
@@ -1697,7 +1712,6 @@ button.filter-tab {
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
   background: var(--c-surface);
-  box-shadow: var(--shadow-sm);
   overflow: hidden;
 }
 /* 左边一道主色竖线：一眼看出"这是当前这一节"，不占地方也不吵 */
@@ -1714,7 +1728,7 @@ button.filter-tab {
 }
 .now-class__live {
   display: inline-flex; align-items: center; gap: 7px;
-  font-size: 12.5px; font-weight: 640;
+  font-size: 12.5px; font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--c-primary);
 }
@@ -1734,7 +1748,7 @@ button.filter-tab {
 }
 
 .now-class__title {
-  font-size: 19px; font-weight: 660; letter-spacing: -0.016em;
+  font-size: 19px; font-weight: 600; letter-spacing: -0.016em;
   color: var(--c-text); text-decoration: none;
   line-height: 1.3;
 }
@@ -1747,15 +1761,13 @@ button.filter-tab {
   border-radius: var(--radius-pill);
   background: var(--c-surface-3);
   overflow: hidden;
-  /* 轨道内嵌一点阴影：条子看起来是"陷在里面"而不是贴上去的 */
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 6%);
 }
 .now-class__fill {
   position: relative;
   height: 100%;
   width: var(--pct, 0%);
   border-radius: var(--radius-pill);
-  background: linear-gradient(90deg, var(--c-primary), var(--c-primary-solid));
+  background: var(--c-primary-solid);
   /* ⚠️ 1 秒 linear：前端每秒推一次，两者对上就是连续爬。
      写成 ease 会在每次更新时"快进慢出"，一秒一次会看得出顿挫。 */
   transition: width 1s linear, background 300ms ease;
@@ -1783,7 +1795,7 @@ button.filter-tab {
   /* 数字等宽：倒计时跳秒时不会左右抖 */
   font-variant-numeric: tabular-nums;
 }
-.now-class__left { font-weight: 620; color: var(--c-text-2); }
+.now-class__left { font-weight: 600; color: var(--c-text-2); }
 
 /* 那行提示**一直渲染**，靠这个类显示/隐藏 ——
    只在服务端渲染时决定的话，页面开着跨过"还剩 5 分钟"那一刻就不会出现
@@ -1800,7 +1812,7 @@ button.filter-tab {
 .now-class.is-ending .now-class__live { color: var(--c-warn); }
 .now-class.is-ending .now-class__hint { display: block; }
 .now-class.is-ending .now-class__fill {
-  background: linear-gradient(90deg, var(--c-warn), var(--c-danger));
+  background: var(--c-warn);
 }
 .now-class.is-ending .now-class__dot { animation-duration: 1.2s; }
 
@@ -1828,8 +1840,9 @@ button.filter-tab {
 .group-divider::after {
   content: ''; height: 1px; background: var(--c-border); flex: 1 1 auto;
 }
-/* 考试那一段的标题用提醒色（不是靠颜色单独表意 —— 标题里就写着「考试」） */
-.group--exam .group__title { color: var(--c-warn); }
+/* 考试那一段的标题保持正文色：标题里已经写着「考试」，不需要再染成提醒色。
+   （2026-12 之前这里是棕色，一整页考试页面四个字都是棕的，像警告。） */
+.group--exam .group__title { color: var(--c-text); }
 
 /* 统计卡上的第二行小字（「作业 3 · 考试 1」） */
 .stat__sub { display: block; margin-top: 2px; font-size: 11.5px; color: var(--c-text-3); }
@@ -1847,31 +1860,27 @@ button.filter-tab {
   background: var(--c-surface);
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
-  /* 和 .card / .stat 用同一档阴影：全站的「浮起高度」必须一致，
-     否则同类元素深浅不一，整体感就散了 */
-  box-shadow: var(--shadow-sm);
+  /* 和 .card / .stat 同一档：无投影 + 发丝线。悬停只换边框色，不弹跳、
+     不浮起 —— 「浮起来」是弹窗的特权。 */
   overflow: hidden;
-  transition: transform var(--transition-slow), box-shadow var(--transition-slow), border-color var(--transition);
+  transition: border-color var(--transition), background var(--transition);
 }
-/* 左侧课程色条：用渐变让末端淡出，比一条实心色块精致 */
+/* 左侧课程色条：纯色（以前是渐变淡出，4px 宽的地方做渐变只会显脏） */
 .course-card::before {
   content: '';
   position: absolute; inset: 0 auto 0 0;
   width: 4px;
-  background: linear-gradient(180deg,
-    var(--card-color, var(--c-primary)),
-    color-mix(in srgb, var(--card-color, var(--c-primary)) 45%, transparent));
+  background: var(--card-color, var(--c-primary));
   z-index: 1;
 }
 .course-card:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--shadow);
   border-color: var(--c-border-strong);
+  background: var(--c-surface-2);
 }
 .course-card__link { display: block; padding: 17px 19px; color: inherit; }
 .course-card__link:hover { text-decoration: none; }
 .course-card__head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.course-card__name { font-size: 15.5px; font-weight: 640; letter-spacing: -0.012em; }
+.course-card__name { font-size: 15.5px; font-weight: 600; letter-spacing: -0.012em; }
 .course-card__code {
   font-size: 11.5px; color: var(--c-text-3);
   font-family: var(--font-mono);
@@ -1897,7 +1906,7 @@ button.filter-tab {
 .course-card__score strong {
   color: var(--c-primary);
   font-size: 15px;
-  font-weight: 680;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1908,11 +1917,11 @@ button.filter-tab {
   border-top: 1px solid var(--c-border);
 }
 .grade-summary__item { display: flex; flex-direction: column; gap: 2px; }
-.grade-summary__item strong { font-size: 18px; font-weight: 680; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.grade-summary__item strong { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .subsection { margin-top: 18px; }
 .subsection__title {
   font-size: 11.5px; color: var(--c-text-3);
-  font-weight: 640; letter-spacing: 0.04em; text-transform: uppercase;
+  font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
   margin-bottom: 8px;
 }
 
@@ -1925,7 +1934,6 @@ button.filter-tab {
   background: var(--c-surface);
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
   margin-bottom: 20px;
   -webkit-overflow-scrolling: touch;
 }
@@ -1948,7 +1956,7 @@ button.filter-tab {
 .week-grid__corner, .week-grid__head {
   position: sticky; top: 0; z-index: 3;
   padding: 9px 4px;
-  background: var(--c-surface-2);
+  background: var(--c-surface);
   border-bottom: 1px solid var(--c-border);
   text-align: center;
   font-size: 12px;
@@ -1961,7 +1969,7 @@ button.filter-tab {
 }
 .week-grid__weekday { font-weight: 600; color: var(--c-text-3); font-size: 11.5px; }
 .week-grid__head.is-today .week-grid__weekday { color: var(--c-primary); }
-.week-grid__date { font-size: 15px; font-weight: 660; font-variant-numeric: tabular-nums; }
+.week-grid__date { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 /* 停课 / 调休的标记。⚠️ 必须显眼：不标的话那天的课凭空消失或凭空出现，
    看的人只会以为课表坏了 —— 而"课表坏了"和"放假了"在他心里分量完全不同。 */
 .week-grid__head.is-overridden { background: var(--c-warn-soft); }
@@ -1983,7 +1991,7 @@ button.filter-tab {
   border-top: 1px solid var(--c-border);
 }
 .ov-row__date { font-family: var(--font-mono); font-size: 13px; }
-.ov-row__what { font-weight: 560; font-size: 13.5px; }
+.ov-row__what { font-weight: 500; font-size: 13.5px; }
 .ov-row__note { min-width: 0; }
 .ov-row__del { margin-left: auto; }
 .week-grid__time {
@@ -1994,19 +2002,20 @@ button.filter-tab {
   text-align: center;
   border-bottom: 1px solid var(--c-border);
   border-right: 1px solid var(--c-border);
-  background: var(--c-surface-2);
+  background: var(--c-surface);
   line-height: 1.35;
   display: flex; flex-direction: column; justify-content: center;
   font-variant-numeric: tabular-nums;
 }
 /* 按节次分行时，节次下面写这一节的**时间段**（08:00-08:45）。
-   不许折行：折了就成了「08:00」「-08:45」两行，反倒看不出是一段。 */
+   不许折行：折了就成了「08:00」「-08:45」两行，反倒看不出是一段。
+   ⚠️ 这里以前还有 opacity: .7 —— 它把本来就是三级文字的 10px 小字又压暗了
+      一档，手机上几乎看不清。三级色本身已经调淡，不需要再叠一层。 */
 .week-grid__timerange {
   display: block;
   font-size: 10px;
   white-space: nowrap;
   color: var(--c-text-3);
-  opacity: 0.7;
 }
 /* 背景格子：只负责画网格线，不能挡住上层课程块的点击 */
 .week-grid__cell {
@@ -2014,7 +2023,7 @@ button.filter-tab {
   border-bottom: 1px solid var(--c-border);
   border-right: 1px solid var(--c-border);
 }
-.week-grid__cell.is-today { background: color-mix(in srgb, var(--c-primary) 4.5%, transparent); }
+.week-grid__cell.is-today { background: color-mix(in srgb, var(--c-primary) 3.5%, transparent); }
 
 /* ---- 当前时间线 ----
    一条细线 + 左端一个小圆点，标出现在上到哪儿了。
@@ -2053,26 +2062,26 @@ button.filter-tab {
   overflow: hidden;
   display: flex; flex-direction: column; gap: 2px;
   padding: 7px 9px;
-  border-radius: var(--radius-sm);
-  /* 左侧色条 + 同色淡底，色条用渐变收尾 */
+  border-radius: var(--radius-xs);
+  /* 左侧课程色条 + 同色淡底（认课靠它，属于功能色，不抢强调色） */
   border-left: 3px solid var(--block-color, var(--c-primary));
-  background: color-mix(in srgb, var(--block-color, #3a63e8) 11%, var(--c-surface));
+  background: color-mix(in srgb, var(--block-color, #3a63e8) 10%, var(--c-surface));
   color: var(--c-text);
   font-size: 12px;
   line-height: 1.4;
-  transition: transform var(--transition), box-shadow var(--transition), background var(--transition);
+  transition: background var(--transition), box-shadow var(--transition);
 }
+/* 悬停：只加深一点底色 + 抬高半档阴影，不再整块上浮（课表很密，弹来弹去会晃眼） */
 .course-block:hover {
   text-decoration: none;
-  box-shadow: var(--shadow);
+  background: color-mix(in srgb, var(--block-color, #3a63e8) 16%, var(--c-surface));
   z-index: 2;
-  transform: translateY(-1px);
 }
 .course-block.is-now {
-  box-shadow: 0 0 0 2px var(--block-color, var(--c-primary)), var(--shadow-sm);
+  box-shadow: 0 0 0 2px var(--block-color, var(--c-primary));
 }
 .course-block.is-moved { border-left-style: dashed; }
-.course-block__name { font-weight: 620; word-break: break-word; letter-spacing: -0.004em; }
+.course-block__name { font-weight: 600; word-break: break-word; letter-spacing: -0.004em; }
 .course-block__meta {
   font-size: 10.5px; color: var(--c-text-2);
   font-family: var(--font-mono);
@@ -2095,7 +2104,7 @@ button.filter-tab {
   font-size: 10px; padding: 0.5px 5px;
   background: var(--c-warn-solid); color: #fff;
   border-radius: var(--radius-xs);
-  font-weight: 620;
+  font-weight: 600;
 }
 
 /* 按天列表 */
@@ -2114,7 +2123,7 @@ button.filter-tab {
   box-shadow: inset 3px 0 0 var(--c-primary);
 }
 .day-row__head { display: flex; align-items: center; gap: 8px; flex: 0 0 130px; }
-.day-row__name { font-weight: 620; }
+.day-row__name { font-weight: 600; }
 .day-row__date { font-size: 12.5px; color: var(--c-text-3); font-variant-numeric: tabular-nums; }
 .day-row__body { display: flex; flex-direction: column; gap: 5px; flex: 1 1 auto; }
 .course-chip {
@@ -2127,12 +2136,12 @@ button.filter-tab {
   font-size: 13px;
   transition: background var(--transition), transform var(--transition);
 }
-.course-chip:hover { text-decoration: none; background: var(--c-surface-3); transform: translateX(2px); }
+.course-chip:hover { text-decoration: none; background: var(--c-surface-3); }
 .course-chip__time {
   font-family: var(--font-mono); font-size: 12px; color: var(--c-text-2);
   flex: 0 0 auto; font-variant-numeric: tabular-nums;
 }
-.course-chip__name { font-weight: 560; }
+.course-chip__name { font-weight: 500; }
 .course-chip__place { color: var(--c-text-3); font-size: 12px; margin-left: auto; }
 
 /* ==========================================================================
@@ -2164,7 +2173,7 @@ button.filter-tab {
   border-radius: var(--radius-pill);
   background: var(--c-primary-soft);
   color: var(--c-primary);
-  font-size: 13px; font-weight: 680;
+  font-size: 13px; font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .onboarding__body { min-width: 0; }
@@ -2174,22 +2183,21 @@ button.filter-tab {
 /* ==========================================================================
    20 · 下一节课提醒条
    ========================================================================== */
-/* ⚠️ 这块原来是**实心主色 + 白字**，整页最扎眼的东西。
-   问题在于它只是「下一节课什么时候上」—— 一条信息，不是要用户做的决定。
-   一整块高饱和色压在最上面，把「今日待办」那些真正要动手的事全压下去了。
-   现在改成：柔和主色底 + 左侧课程色短条 + 深色文字。仍然一眼能看到
-   （它是唯一带底色的卡片），但不再抢走所有注意力。
+/* ⚠️ 这块原来改过两轮，最后落在**白卡片 + 左侧课程色短条**：
+   它只是「下一节课什么时候上」—— 一条信息，不是要用户做的决定。
+   以前整块主色淡底 + 右上角一团径向柔光，在一片灰白里显得花；
+   现在和别的卡片一样是白底发丝线，靠左上的课程色短条 + 主色倒计时认出来。
    课程色短条在这里是有用的：课表里认的是颜色，这里对得上号。 */
 .next-up {
   position: relative;
   display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
   padding: 16px 20px 16px 23px;
   color: var(--c-text);
-  border: 1px solid color-mix(in srgb, var(--c-primary) 22%, var(--c-border));
+  border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
   margin-bottom: 22px;
   overflow: hidden;
-  background: var(--c-primary-soft);
+  background: var(--c-surface);
 }
 /* 左侧课程色短条：和课表里同一门课的颜色对应得上 */
 .next-up::before {
@@ -2199,22 +2207,11 @@ button.filter-tab {
   width: 4px;
   background: var(--next-up-color, var(--c-primary));
 }
-/* 右上角一团柔光，给这块底色一点空气感（几乎看不见，拿掉会显得平） */
-.next-up::after {
-  content: '';
-  position: absolute;
-  top: -60%; right: -8%;
-  width: 260px; height: 260px;
-  border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--c-primary) 12%, transparent), transparent 68%);
-  pointer-events: none;
-}
-.next-up > * { position: relative; z-index: 1; }
-.next-up__label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--c-text-2); font-weight: 540; }
+.next-up__label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--c-text-2); font-weight: 500; }
 .next-up__main { display: flex; align-items: baseline; gap: 12px; flex: 1 1 auto; flex-wrap: wrap; }
-.next-up__name { font-size: 17.5px; font-weight: 660; letter-spacing: -0.014em; }
+.next-up__name { font-size: 17.5px; font-weight: 600; letter-spacing: -0.014em; }
 .next-up__meta { font-size: 13px; color: var(--c-text-2); }
-.next-up__when { font-size: 14px; font-weight: 620; color: var(--c-primary); font-variant-numeric: tabular-nums; }
+.next-up__when { font-size: 14px; font-weight: 600; color: var(--c-primary); font-variant-numeric: tabular-nums; }
 
 /* ==========================================================================
    20.5 · 「照着课表录入」：左边原图 + 右边录入表格
@@ -2233,7 +2230,7 @@ button.filter-tab {
   gap: 10px; flex-wrap: wrap;
   margin-bottom: 8px;
 }
-.scan-pane__title { font-size: 15px; font-weight: 620; letter-spacing: -0.01em; }
+.scan-pane__title { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
 
 /* ⚠️ 图和表格都要能横向滚：课表是 3366px 宽的，硬塞进一栏里会缩到看不清；
    而录入表格有 7 列，手机上一定放不下。 */
@@ -2256,7 +2253,7 @@ button.filter-tab {
 }
 .entry-table th {
   text-align: left;
-  font-size: 12.5px; font-weight: 560; color: var(--c-text-2);
+  font-size: 12.5px; font-weight: 500; color: var(--c-text-2);
   padding: 0 6px 6px 0;
   white-space: nowrap;
 }
@@ -2318,7 +2315,7 @@ button.filter-tab {
 .material-row__icon { font-size: 22px; flex: 0 0 auto; }
 .material-row__body { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
 .material-row__title {
-  font-weight: 560;
+  font-weight: 500;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   transition: color var(--transition);
 }
@@ -2351,7 +2348,7 @@ button.filter-tab {
 .material-mini__icon { font-size: 20px; flex: 0 0 auto; }
 .material-mini__body { display: flex; flex-direction: column; min-width: 0; }
 .material-mini__title {
-  font-weight: 560; font-size: 13px;
+  font-weight: 500; font-size: 13px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .material-mini__meta { font-size: 11.5px; color: var(--c-text-3); }
@@ -2373,7 +2370,6 @@ button.filter-tab {
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
   overflow: hidden;
-  box-shadow: var(--shadow-sm);
 }
 .viewer--pdf { display: flex; flex-direction: column; }
 
@@ -2685,7 +2681,7 @@ button.filter-tab {
   color: var(--c-text);
   font: inherit;
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 500;
   box-shadow: var(--shadow);
   cursor: pointer;
   transition: background var(--transition), transform var(--transition);
@@ -2704,12 +2700,10 @@ button.filter-tab {
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
   padding: 24px 26px;
-  box-shadow: var(--shadow-sm);
-}
-.slide__num {
+
   font-size: 11.5px; color: var(--c-text-3);
   margin-bottom: 9px;
-  font-weight: 620;
+  font-weight: 600;
   letter-spacing: 0.05em;
   font-variant-numeric: tabular-nums;
 }
@@ -2735,8 +2729,7 @@ button.filter-tab {
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
   padding: 28px 32px;
-  box-shadow: var(--shadow-sm);
-  font-size: 14px;
+
   line-height: 1.85;
 }
 .doc-view__heading { margin: 20px 0 9px; letter-spacing: -0.012em; }
@@ -2749,9 +2742,8 @@ button.filter-tab {
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
   padding: 16px;
-  box-shadow: var(--shadow-sm);
 }
-.sheet__name { font-size: 14px; margin-bottom: 11px; font-weight: 620; }
+.sheet__name { font-size: 14px; margin-bottom: 11px; font-weight: 600; }
 .sheet__scroll { overflow: auto; max-height: 70vh; }
 
 .side-list { list-style: none; margin: 0; padding: 0; }
@@ -2773,18 +2765,18 @@ button.filter-tab {
 .anchor-nav {
   display: flex; gap: 4px; flex-wrap: wrap;
   padding: 6px;
-  background: color-mix(in srgb, var(--c-surface) 86%, transparent);
+  /* 吸顶时下面有内容滑过，所以给实底 + 一档极淡阴影，不用毛玻璃 */
+  background: var(--c-surface);
   border: 1px solid var(--c-border);
   border-radius: var(--radius-pill);
   margin-bottom: 22px;
   position: sticky; top: 12px; z-index: 10;
-  box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-xs);
 }
 .anchor-nav a {
   padding: 5px 13px;
   border-radius: var(--radius-pill);
-  font-size: 13px; font-weight: 540;
+  font-size: 13px; font-weight: 500;
   color: var(--c-text-2);
   transition: background var(--transition), color var(--transition);
 }
@@ -2830,7 +2822,7 @@ button.filter-tab {
   padding: 12px 15px;
   cursor: pointer;
   font-size: 13.5px;
-  font-weight: 620;
+  font-weight: 600;
   color: var(--c-primary);
   list-style: none;
   user-select: none;
@@ -2854,8 +2846,8 @@ button.filter-tab {
   line-height: 1.78;
   color: var(--c-text-2);
 }
-.guide__body strong { color: var(--c-text); font-weight: 620; }
-.guide__body em { font-style: normal; color: var(--c-primary); font-weight: 560; }
+.guide__body strong { color: var(--c-text); font-weight: 600; }
+.guide__body em { font-style: normal; color: var(--c-primary); font-weight: 500; }
 .guide__body code {
   padding: 1px 6px;
   background: var(--c-surface-3);
@@ -2894,7 +2886,6 @@ button.filter-tab {
   font-size: 11.5px;
   font-weight: 700;
   font-family: var(--font-mono);
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--c-primary-solid) 30%, transparent);
 }
 .guide-steps > li > strong {
   display: block;
@@ -2914,7 +2905,7 @@ button.filter-tab {
   padding: 10px 13px;
   cursor: pointer;
   font-size: 12.5px;
-  font-weight: 620;
+  font-weight: 600;
   color: var(--c-text-2);
   list-style: none;
   user-select: none;
@@ -2969,7 +2960,7 @@ button.filter-tab {
   margin-bottom: 15px;
 }
 .status-item { display: flex; align-items: center; gap: 10px; }
-.status-item strong { display: block; font-size: 13.5px; font-weight: 620; }
+.status-item strong { display: block; font-size: 13.5px; font-weight: 600; }
 .status-dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; }
 .status-dot.is-on {
   background: var(--c-success-solid);
@@ -2987,7 +2978,7 @@ button.filter-tab {
 }
 .details summary {
   cursor: pointer;
-  font-weight: 620;
+  font-weight: 600;
   font-size: 13.5px;
   list-style: none;
   user-select: none;
@@ -3043,7 +3034,7 @@ button.filter-tab {
 .session-table__head, .period-table__head {
   background: var(--c-surface-2);
   border-bottom: 1px solid var(--c-border);
-  font-size: 11.5px; font-weight: 640;
+  font-size: 11.5px; font-weight: 600;
   letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--c-text-3);
@@ -3140,7 +3131,7 @@ button.filter-tab {
 .batch-head {
   background: var(--c-surface-2);
   border-bottom: 1px solid var(--c-border);
-  font-size: 11.5px; font-weight: 640;
+  font-size: 11.5px; font-weight: 600;
   letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--c-text-3);
@@ -3182,13 +3173,12 @@ button.filter-tab {
   background: var(--c-surface);
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  transition: border-color var(--transition), box-shadow var(--transition);
+  transition: border-color var(--transition);
 }
 .import-option:hover { border-color: var(--c-border-strong); }
 .import-option--featured {
   border-color: color-mix(in srgb, var(--c-primary) 45%, var(--c-border));
-  box-shadow: 0 0 0 3.5px var(--c-primary-ring), var(--shadow-sm);
+  box-shadow: 0 0 0 3px var(--c-primary-ring);
 }
 .import-option__head { display: flex; align-items: center; gap: 14px; margin-bottom: 11px; }
 .import-option__head > div { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -3200,7 +3190,6 @@ button.filter-tab {
   background: var(--c-primary-soft);
   color: var(--c-primary);
   flex: 0 0 auto;
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--c-surface) 60%, transparent);
 }
 .import-option > p { color: var(--c-text-2); font-size: 13.5px; margin-bottom: 15px; }
 
@@ -3238,11 +3227,8 @@ button.filter-tab {
   position: relative;
   overflow-x: hidden;
   overflow-y: auto;
-  /* 背景铺一层极淡的彩色光晕，避免纯色背景的空洞感 */
-  background:
-    radial-gradient(ellipse 70% 55% at 50% -10%,
-      color-mix(in srgb, var(--c-primary) 14%, transparent), transparent 70%),
-    var(--c-bg);
+  /* 干净的近白浅灰底，不铺光晕/渐变（和站内其它页面同一套质感） */
+  background: var(--c-bg);
 }
 .auth-card {
   position: relative;
@@ -3252,7 +3238,8 @@ button.filter-tab {
   background: var(--c-surface);
   border: 1px solid var(--c-border);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-lg);
+  /* 登录卡片是页面上唯一的面板，给一档柔和的浮起阴影（比弹窗浅一档） */
+  box-shadow: var(--shadow);
 }
 .auth-brand { text-align: center; margin-bottom: 26px; }
 .auth-brand .brand__mark {
@@ -3305,7 +3292,7 @@ button.filter-tab {
   padding: 9px 4px;
   text-align: center;
   font-size: 14px;
-  font-weight: 550;
+  font-weight: 500;
   color: var(--c-text-2);
   border-radius: calc(var(--radius) - 5px);
   cursor: pointer;
@@ -3348,14 +3335,21 @@ button.filter-tab {
    29 · 弹窗
    ========================================================================== */
 .modal-root:empty { display: none; }
+/* 弹窗是真正「浮」在页面上的东西 —— 全站唯一保留大阴影的地方。
+   入场动效只解释「弹窗打开了」这一件事，控制在 120–220ms：
+     · 遮罩 160ms 淡入（不要毛玻璃：整屏模糊又费性能又吵）；
+     · 弹窗本体 200ms：透明度 0→1 + 向上 8px，起步快、收尾慢；
+     · 只动 opacity / transform，不碰布局；不拦滚动、不拦点击
+       （滚动锁是 openModal 里本来就有的那一下，和动画无关）。
+   退出不做动画：closeModal 立刻清空 DOM —— 关掉就该立刻关掉，不让人等。
+   系统开了「减弱动态效果」时，全局兜底会把这两段压成瞬时。 */
 .modal-backdrop {
   position: fixed; inset: 0;
   background: var(--c-overlay);
-  backdrop-filter: blur(4px) saturate(1.2);
   display: grid; place-items: center;
   padding: 20px;
   z-index: 100;
-  animation: fade-in 140ms var(--ease);
+  animation: modal-backdrop-in 160ms var(--ease);
 }
 .modal {
   width: 100%; max-width: 620px;
@@ -3363,9 +3357,9 @@ button.filter-tab {
   overflow: auto;
   background: var(--c-surface);
   border: 1px solid var(--c-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
-  animation: slide-up 200ms var(--ease-out);
+  animation: modal-in 200ms var(--ease-out);
 }
 .modal--wide { max-width: 820px; }
 .modal__head {
@@ -3375,15 +3369,15 @@ button.filter-tab {
   border-bottom: 1px solid var(--c-border);
   position: sticky; top: 0;
   background: var(--c-surface);
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   z-index: 1;
 }
-.modal__title { font-size: 16px; letter-spacing: -0.012em; }
+.modal__title { font-size: 16px; font-weight: 600; letter-spacing: -0.012em; }
 .modal__body { padding: 21px; }
 .modal__close {
   display: grid; place-items: center;
   width: 30px; height: 30px;
-  border: 0; border-radius: var(--radius-sm);
+  border: 0; border-radius: var(--radius-pill);
   background: transparent;
   font-size: 21px; line-height: 1;
   color: var(--c-text-3);
@@ -3391,10 +3385,11 @@ button.filter-tab {
   transition: background var(--transition), color var(--transition);
 }
 .modal__close:hover { color: var(--c-text); background: var(--c-surface-3); }
+.modal__close:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }
 
-@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes slide-up {
-  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+@keyframes modal-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
 }
 
@@ -3419,7 +3414,7 @@ button.filter-tab {
 .dropzone__icon { color: var(--c-text-3); transition: color var(--transition), transform var(--transition); }
 .dropzone:hover .dropzone__icon { transform: translateY(-2px); }
 .dropzone.is-dragover .dropzone__icon { color: var(--c-primary); }
-.dropzone__title { font-weight: 620; margin: 5px 0 0; }
+.dropzone__title { font-weight: 600; margin: 5px 0 0; }
 .dropzone__hint { font-size: 12.5px; color: var(--c-text-3); margin: 0; }
 .dropzone__input { display: none; }
 
@@ -3464,7 +3459,8 @@ button.filter-tab {
   font-size: 13.5px;
   max-width: 380px;
   pointer-events: auto;
-  animation: toast-in 260ms var(--ease-out);
+  /* 提示条是浮层：200ms 淡入 + 轻微上移，属于 120–220ms 这一档 */
+  animation: toast-in 200ms var(--ease-out);
 }
 /* 左侧圆点比 3px 竖条更精致，也更像「状态」而不是「引用块」 */
 .toast::before {
@@ -3473,14 +3469,13 @@ button.filter-tab {
   border-radius: 50%;
   flex: 0 0 auto;
   background: var(--toast-accent, var(--c-primary));
-  box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--toast-accent, var(--c-primary)) 18%, transparent);
 }
 .toast--success { --toast-accent: var(--c-success); }
 .toast--error { --toast-accent: var(--c-danger); }
 .toast--info { --toast-accent: var(--c-primary); }
 
 @keyframes toast-in {
-  from { opacity: 0; transform: translateY(12px) scale(0.97); }
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
 }
 

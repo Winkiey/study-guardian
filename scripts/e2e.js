@@ -4741,9 +4741,13 @@ async function run() {
         !/name="status"/.test(hwPageWithExam.text)
         && !/name="progress"/.test(hwPageWithExam.text)
         && !/name="score"/.test(hwPageWithExam.text));
-      ok('★ 「进行中 / 已完成」这两个状态徽标不再出现',
-        !/badge--primary">进行中/.test(hwPageWithExam.text)
-        && !/badge--success">已完成/.test(hwPageWithExam.text));
+      ok('★ 「进行中」这个手动状态徽标不再出现',
+        !/badge--primary">进行中/.test(hwPageWithExam.text));
+      ok('★★ 完成状态有文字：待办卡片里带一个隐藏的「已完成」徽标，勾选后由 JS 即时亮出来',
+        /data-done-badge hidden>已完成/.test(hwPageWithExam.text)
+        && hwPageWithExam.text.includes('data-urgency-badge')
+        && !/data-done-badge>已完成/.test(hwPageWithExam.text),
+        '待办卡片里没有可切换的「已完成」徽标 —— 勾选后状态文字没法即时出现');
       ok('★ 打勾完成还在（剩下的"状态"就是这个勾选框）',
         hwPageWithExam.text.includes('data-toggle-assignment'));
       ok('★ 考试的卡片和表单上也同样没有这三样',
@@ -5586,6 +5590,106 @@ async function run() {
         } catch {
           /* Windows 上偶发文件占用，忽略 */
         }
+      }
+    }
+    // --------------------------------------------------------
+    section('16. 视觉刷新与动效（2026-12）');
+    // 这轮只改皮肤和动效：近白浅灰底、发丝线、阴影只给浮层、状态带文字、
+    // 三处关键动效落在 120–220ms。接口、流程、导航都没动 —— 这里只查「呈现」。
+    // --------------------------------------------------------
+    {
+      const visCss = (await req('GET', '/static/app.css')).text;
+      const visApp = (await req('GET', '/static/app.js')).text;
+
+      // ---- 颜色 / 阴影 / 圆角 / 焦点 ----
+      ok('★★ 底色换成近白浅灰（#f5f5f7）', /--c-bg:\s*#f5f5f7/.test(visCss));
+      ok('★★ 装饰性渐变清掉了（CSS 里没有 radial-gradient）',
+        !visCss.includes('radial-gradient'), '又出现径向光晕了');
+      ok('★★ 卡片没有投影（层次交给发丝线）；弹窗/确认条继续用大阴影',
+        !/\.card\s*\{[^}]*box-shadow/.test(visCss)
+        && /\.modal\s*\{[^}]*box-shadow:\s*var\(--shadow-lg\)/.test(visCss)
+        && /\.check-confirm\s*\{[^}]*box-shadow:\s*var\(--shadow-lg\)/.test(visCss));
+      ok('★ 圆角统一：按钮胶囊 / 输入框 10px / 卡片 18px / 弹窗 20px',
+        /\.btn\s*\{[^}]*border-radius:\s*var\(--radius-pill\)/.test(visCss)
+        && /\.input\s*\{[^}]*border-radius:\s*var\(--radius-sm\)/.test(visCss)
+        && /\.card\s*\{[^}]*border-radius:\s*var\(--radius-lg\)/.test(visCss)
+        && /\.modal\s*\{[^}]*border-radius:\s*var\(--radius-xl\)/.test(visCss));
+      ok('★ 焦点环统一（2px 实心主色 + 2px 外扩；按钮 / 筛选 / 弹窗关闭都接上）',
+        /:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--c-primary\)/.test(visCss)
+        && /\.btn:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--c-primary\)/.test(visCss)
+        && /\.filter-tab:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--c-primary\)/.test(visCss));
+
+      // ---- 动效：三处，120–220ms ----
+      ok('★★ 弹窗：淡入 + 上移 8px（200ms），遮罩 160ms，不再用整屏毛玻璃',
+        /\.modal\s*\{[^}]*animation:\s*modal-in\s+200ms/.test(visCss)
+        && /@keyframes modal-in\s*\{[^}]*opacity:\s*0[^}]*translateY\(8px\)/.test(visCss)
+        && /\.modal-backdrop\s*\{[^}]*animation:\s*modal-backdrop-in\s+160ms/.test(visCss)
+        && !/\.modal-backdrop\s*\{[^}]*backdrop-filter/.test(visCss));
+      ok('★★ 筛选切换：选中态 180ms 过渡 + 160ms 的滑块出现动画',
+        /\.filter-tab\s*\{[^}]*transition:[\s\S]{0,260}?background var\(--normal\)/.test(visCss)
+        && /\.filter-tab\.is-active\s*\{[^}]*animation:\s*filter-pill-in\s+160ms/.test(visCss));
+      ok('★★ 标记完成：勾的描边 180ms；勾选框 +「已完成」徽标同一帧切换（不等接口/刷新）',
+        /\.sg-check__mark path\s*\{[^}]*transition:\s*stroke-dashoffset\s+180ms/.test(visCss)
+        && /querySelectorAll\('\[data-done-badge\]'\)/.test(visApp)
+        && /querySelectorAll\('\[data-urgency-badge\]'\)/.test(visApp));
+      ok('★ 减弱动态效果有兜底（全局 + 完成反馈那几种动画都关掉）',
+        /@media \(prefers-reduced-motion: reduce\)[\s\S]{0,600}?\.assignment\.is-flashing\s*\{\s*animation:\s*none/.test(visCss));
+      ok('★ 没有滚动驱动动画 / 逐条飞入（卡片本身没有入场动画）',
+        !/animation-timeline/.test(visCss)
+        && !/IntersectionObserver/.test(visApp)
+        && !/\.assignment\s*\{[^}]*animation:/.test(visCss));
+
+      // ---- 状态文字：造几条时间点确定的作业/考试（结束会删掉） ----
+      const visPad = (n) => String(n).padStart(2, '0');
+      const visWhen = (msFromNow) => {
+        const d = new Date(Date.now() + msFromNow);
+        return `${d.getFullYear()}-${visPad(d.getMonth() + 1)}-${visPad(d.getDate())} ${visPad(d.getHours())}:${visPad(d.getMinutes())}`;
+      };
+      const visIds = [];
+      const mkVis = async (json) => {
+        const r = await req('POST', '/api/assignments', { json });
+        const id = r.json?.id || r.json?.assignment?.id;
+        if (id) visIds.push(id);
+        return id;
+      };
+      const idOverdue = await mkVis({ title: 'E2E 视觉-已过期', dueAt: visWhen(-3 * 3600_000) });
+      const idUrgent = await mkVis({ title: 'E2E 视觉-紧急', dueAt: visWhen(6 * 3600_000) });
+      const idSoon = await mkVis({ title: 'E2E 视觉-临近', dueAt: visWhen(48 * 3600_000) });
+      const idDone = await mkVis({ title: 'E2E 视觉-已完成', dueAt: visWhen(48 * 3600_000), status: 'done' });
+      const idExamVis = await mkVis({
+        title: 'E2E 视觉-考试', kind: 'exam', dueAt: visWhen(24 * 3600_000),
+        location: '之远楼 101', examFormat: '闭卷', examScope: '第 1-3 章',
+      });
+      ok('（前提）视觉验收用的 4 条作业 + 1 场考试建好了',
+        Boolean(idOverdue && idUrgent && idSoon && idDone && idExamVis));
+
+      const todoVis = await req('GET', '/assignments');
+      ok('★★ 截止类状态都有文字：已过期 / 紧急 / 临近 / 正常（不只靠颜色）',
+        ['已过期', '紧急', '临近', '正常'].every((w) => todoVis.text.includes(w)),
+        ['已过期', '紧急', '临近', '正常'].filter((w) => !todoVis.text.includes(w)).join('、') + ' 没出现');
+      ok('★ 待办卡片：紧急度徽标可见，「已完成」徽标藏在 hidden 里',
+        /data-urgency-badge>/.test(todoVis.text)
+        && /data-done-badge hidden>已完成/.test(todoVis.text)
+        && !/data-done-badge>已完成/.test(todoVis.text));
+
+      const allVis = await req('GET', '/assignments?status=all');
+      const doneCard = (allVis.text.match(new RegExp(`<article[^>]*data-assignment="${idDone}"[\\s\\S]*?</article>`)) || [''])[0];
+      ok('★★ 「全部」视图仍然包含已完成的记录（/assignments?status=all 的老行为没变）',
+        Boolean(doneCard) && allVis.text.includes('E2E 视觉-已完成'));
+      ok('★★ 已完成卡片写着「已完成」，而且不再挂「已过期/紧急」这类紧急度徽标',
+        /data-done-badge>已完成/.test(doneCard)
+        && !/data-done-badge hidden/.test(doneCard)
+        && /data-urgency-badge hidden/.test(doneCard),
+        doneCard.slice(0, 200));
+
+      const examsVis = await req('GET', '/exams');
+      ok('★★ 考试卡片的提醒标签写「当天早上 7 点」，不是「不提醒」',
+        examsVis.text.includes('当天早上 7 点') && !examsVis.text.includes('不提醒'),
+        'morning 记号被当成非法分钟数了');
+
+      // 收尾：把视觉验收造的数据删掉
+      for (const id of visIds) {
+        if (id) await req('DELETE', `/api/assignments/${id}`);
       }
     }
   } finally {

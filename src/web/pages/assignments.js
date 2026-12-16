@@ -232,6 +232,10 @@ function assignmentCard(a, highlightId) {
       : a.urgency === 'soon' ? 'primary' : 'neutral';
 
   const offsets = a.offsetsList || [];
+  // 'morning' 是「当天早上 7 点」这个记号（考试专用），不是分钟数 ——
+  // humanizeOffset 拿到它会因为 Number('morning') 是 NaN 而显示成「不提醒」，
+  // 正好说反了（卡上明明写着 提前 7 天 / 提前 1 天）。所以这里先认这个记号。
+  const offsetLabel = (token) => (token === 'morning' ? '当天早上 7 点' : humanizeOffset(token));
 
   return `<article class="assignment${isDone ? ' is-done' : ''}${String(highlightId) === String(a.id) ? ' is-highlight' : ''}"
      id="assignment-${a.id}" data-assignment="${a.id}">
@@ -243,12 +247,15 @@ function assignmentCard(a, highlightId) {
     <header class="assignment__head">
       <h3 class="assignment__title">${escapeHtml(a.title)}</h3>
       <div class="assignment__badges">
-        ${/* 状态（进行中 / 已完成）和进度、得分都不在卡片上显示了 ——
-             用户的原话是「状态、进度、得分我觉得没必要，删除」。
-             还剩「完成没有」这一个状态：卡片左边那个勾选框就是它，
-             勾上就是做完了，不再用徽标重复说一遍。 */ ''}
+        ${/* 「紧急程度」和「已完成」两个徽标**都渲染在 HTML 里，靠 hidden 切换**：
+             标记完成时由 app.js 的 paintCheckBox 立刻把前者藏起来、把后者亮出来，
+             不用等页面刷新 —— 勾选框和「已完成」这三个字是同一帧变的。
+             之前「状态、进度、得分」那个字段删掉了，但**完成与否的文字**
+             必须留着：划线和变灰是颜色/线条，色弱、黑白打印或扫一眼都不够可靠。
+             ⚠️ 「进行中」这类手动状态仍然不显示（用户明确说没必要）。 */ ''}
         ${a.priority === 2 ? badge('高优先级', 'danger') : ''}
-        ${isDone ? '' : badge(URGENCY_LABELS[a.urgency] || '', tone)}
+        <span class="badge badge--${tone} assignment__state" data-urgency-badge${isDone ? ' hidden' : ''}>${escapeHtml(URGENCY_LABELS[a.urgency] || '')}</span>
+        <span class="badge badge--success assignment__state" data-done-badge${isDone ? '' : ' hidden'}>已完成</span>
       </div>
     </header>
 
@@ -269,7 +276,7 @@ function assignmentCard(a, highlightId) {
       ${offsets.length
       ? `<span class="reminder-tags" title="这些时间点会推送提醒到你的手机">
           ${icon('bell', 14)}
-          ${offsets.slice(0, 4).map((o) => `<span class="reminder-tag">${escapeHtml(humanizeOffset(o))}</span>`).join('')}
+          ${offsets.slice(0, 4).map((o) => `<span class="reminder-tag">${escapeHtml(offsetLabel(o))}</span>`).join('')}
           ${offsets.length > 4 ? `<span class="reminder-tag">+${offsets.length - 4}</span>` : ''}
         </span>`
       : '<span class="muted small">未设置提醒</span>'}

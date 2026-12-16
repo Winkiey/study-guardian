@@ -293,14 +293,18 @@ function materialRow(m) {
 
 function assignmentRow(a) {
   const tone = a.isOverdue ? 'danger' : a.urgency === 'urgent' ? 'warn' : 'neutral';
+  const isDone = a.status === 'done';
   // 考试和作业现在是两个页面：这里点进去要落到对应的那一页
   const base = a.isExam ? '/exams' : '/assignments';
   return `<li class="task">
   ${assignmentCheck({ id: a.id, status: a.status, title: a.title })}
   <a class="task__main" href="${base}?highlight=${a.id}">
-    <span class="task__title${a.status === 'done' ? ' is-done' : ''}">${escapeHtml(a.title)}</span>
+    <span class="task__title${isDone ? ' is-done' : ''}">${escapeHtml(a.title)}</span>
     <span class="task__meta">${a.isExam ? '开考 ' : ''}${escapeHtml(a.dueLabel)} · ${escapeHtml(a.dueDistance)}</span>
   </a>
-  ${a.status === 'done' ? '' : `<span class="badge badge--${tone}">${escapeHtml(URGENCY_LABELS[a.urgency] || '')}</span>`}
+  ${/* 两个徽标都渲染、靠 hidden 切换：勾选完成时由 app.js 的 paintCheckBox
+       立刻换成「已完成」三个字（同一个逻辑也用在作业页的卡片上）。 */ ''}
+  <span class="badge badge--${tone} task__state" data-urgency-badge${isDone ? ' hidden' : ''}>${escapeHtml(URGENCY_LABELS[a.urgency] || '')}</span>
+  <span class="badge badge--success task__state" data-done-badge${isDone ? '' : ' hidden'}>已完成</span>
 </li>`;
 }
