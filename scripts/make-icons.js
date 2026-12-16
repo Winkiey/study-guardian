@@ -5,16 +5,16 @@
  * 但我们不想在仓库里塞二进制源文件、也不想引入 canvas / sharp 之类的库。
  * 所以这里用纯 Node（zlib + CRC32 + 自己光栅化）把图标画出来。
  *
- * 造型（2026-12，图标第二次改）：**纸底圆印**
- *   · 暖纸色圆角方块 + 墨色实心圆印 + 纸色衬线「守」（wght 800，白文印）；
- *   · 字形取自 Noto Serif SC（OFL，见 src/web/public/fonts/noto-serif-sc/OFL.txt），
- *     轮廓已经转成 path，存在 GLYPH_PATH 里 —— 不依赖系统里装了什么字体；
- *   · 同一个造型贯穿：侧栏品牌印记（layout.js 的 brandMark）、登录页、favicon.svg、
- *     手机主屏图标（本脚本产出）。改造型时这几处要一起改（favicon.svg 里有提示）。
+ * 造型（2026-12，图标定稿）：**纸底 + 墨色合上的书 + 垂出来的墨色书签**
+ *   · 合上的书 = 学习 / 课程 / 资料；垂下来的书签 = 进度 / 标记；
+ *   · 书签尾巴从书封底边垂出来（墨色剪影，不靠挖空）：缩到 16px 也认得出是「书 + 书签」；
+ *   · 书封里留一道象牙白书脊、底部一条纸色书页边，让 192px 像一本合上的书；
+ *   · 与 layout.js 的 brandMark()、favicon.svg 是同一套 64 单位几何
+ *     （书封 x17 y10.5 w30 h35.5 rx4.5；书签尾巴 / 书脊 / 页边见下方常量）。
  *
  * 三种裁切：
  *   · icon-192 / icon-512：圆角纸底（透明角），对应 manifest 里 purpose "any"；
- *   · icon-maskable：满铺纸底（系统自己裁圆/方），内容收在安全区里；
+ *   · icon-maskable：满铺纸底（系统自己裁圆/方），书封在安全区内；
  *   · apple-touch-icon：满铺纸底（iOS 会自己加圆角，图里不要再带透明角）。
  *
  * 用法：node scripts/make-icons.js
@@ -91,129 +91,85 @@ function encodePng(width, height, rgba) {
 }
 
 // ------------------------------------------------------------
-// 图标造型：纸底圆印（与 layout.js / favicon.svg 同源）
+// 图标造型：纸底 + 墨色合上的书 + 纸色书签（64 单位坐标系，与 SVG 同源）
 // ------------------------------------------------------------
 
-/** 与 layout.js 的 BRAND_MARK_PATH / favicon.svg 是同一份轮廓：Noto Serif SC wght 800，U+5B88 */
-const GLYPH_PATH = 'M789 680L857 747L973 637Q967 631 958.5 628.5Q950 626 934 625Q906 600 862 569.5Q818 539 780 519L772 526Q778 548 783.5 576.5Q789 605 794 632.5Q799 660 800 680ZM171 741Q197 679 199 630Q201 581 185.5 547Q170 513 144 497Q126 485 103 485.5Q80 486 60 499Q40 512 32 536Q23 570 39 595Q55 620 84 634Q101 642 118.5 658.5Q136 675 148 696.5Q160 718 159 741ZM847 680L847 652L161 652L161 680ZM404 850Q484 852 528 835.5Q572 819 589 793.5Q606 768 601 742Q596 716 575.5 698Q555 680 525 678Q495 676 463 700Q463 741 445 780.5Q427 820 398 844ZM818 524Q818 524 831 514Q844 504 863.5 488.5Q883 473 904.5 455.5Q926 438 944 422Q943 414 934.5 410Q926 406 915 406L80 406L72 434L748 434ZM204 375Q289 357 339 326Q389 295 410 260.5Q431 226 428.5 194Q426 162 407.5 141.5Q389 121 360 119Q331 117 297 142Q291 183 275.5 223.5Q260 264 239 301.5Q218 339 196 369ZM730 603Q729 592 721 585.5Q713 579 696 577L696 60Q696 15 683.5 -18Q671 -51 632 -70Q593 -89 514 -97Q511 -63 504.5 -40Q498 -17 482 -1Q466 14 442 26Q418 38 370 46L370 59Q370 59 392 58Q414 57 444 55Q474 53 500.5 52Q527 51 537 51Q550 51 555 55.5Q560 60 560 69L560 618Z';
-/** 字形轮廓的字体单位包围盒（wght 800 的那份，供居中换算用） */
-const GLYPH_BBOX = { minX: 28.76, minY: -97, maxX: 973, maxY: 850.2162162162163 };
-
-// 颜色（纸 / 墨 / 象牙白；与 app.css 的 --c-bg / --c-text / logo 同色系）
 const TILE = [0xf5, 0xf3, 0xef];   // 暖纸色底
-const INK = [0x16, 0x15, 0x13];    // 墨色圆印
-const PAPER = [0xf6, 0xf4, 0xf0];  // 纸色「守」
+const INK = [0x16, 0x15, 0x13];    // 墨色书封
+const PAPER = [0xf6, 0xf4, 0xf0];  // 书脊用的象牙白
 
-// 64 单位坐标系里的几何（与 favicon.svg / layout.js 一致）
 const UNITS = 64;
 const TILE_RX = 14;
-const SEAL_CX = 32;
-const SEAL_CY = 31.6;
-const SEAL_R = 24.2;
-const GLYPH_H = 29.5;
-const GLYPH_DY = -0.4;
+const BOOK = { x: 17, y: 10.5, w: 30, h: 35.5, rx: 4.5 };
+// 书签尾巴（从书封底边垂出来的墨色五边形；与 layout.js 的 BRAND_BOOKMARK 同形）
+const BOOKMARK = [[36.5, 37.5], [43.5, 37.5], [43.5, 54], [40, 49.8], [36.5, 54]];
+const PAGE_LINE = { x1: 21.5, x2: 42.5, y: 41.5, half: 0.8, alpha: 0.55, color: TILE };
+const SPINE = { x: 23.5, y1: 15.5, y2: 36.5, half: 0.8, alpha: 0.3, color: PAPER };
 
-/** 把 GLYPH_PATH 展平成若干条闭合折线（只用到 M / L / Q / Z，坐标是字体单位、y 向上） */
-function flattenGlyph() {
-  const tokens = GLYPH_PATH.match(/[MLQZ]|-?\d*\.?\d+/g) || [];
-  const contours = [];
-  let cur = null;
-  let i = 0;
-  let x = 0;
-  let y = 0;
-  let cmd = '';
-  while (i < tokens.length) {
-    if (/[MLQZ]/.test(tokens[i])) cmd = tokens[i++];
-    if (cmd === 'Z') {
-      if (cur && cur.length) contours.push(cur);
-      cur = null;
-      cmd = '';
-      continue;
-    }
-    if (cmd === 'M') {
-      x = Number(tokens[i++]);
-      y = Number(tokens[i++]);
-      cur = [[x, y]];
-      cmd = 'L';
-    } else if (cmd === 'L') {
-      x = Number(tokens[i++]);
-      y = Number(tokens[i++]);
-      cur.push([x, y]);
-    } else if (cmd === 'Q') {
-      const cx = Number(tokens[i++]);
-      const cy = Number(tokens[i++]);
-      const nx = Number(tokens[i++]);
-      const ny = Number(tokens[i++]);
-      const steps = 10;
-      for (let st = 1; st <= steps; st += 1) {
-        const t = st / steps;
-        const u = 1 - t;
-        cur.push([
-          u * u * x + 2 * u * t * cx + t * t * nx,
-          u * u * y + 2 * u * t * cy + t * t * ny,
-        ]);
-      }
-      x = nx;
-      y = ny;
-    } else {
-      i += 1; // 出现不认识的记号就跳过，别死循环
-    }
-  }
-  if (cur && cur.length) contours.push(cur);
-  return contours;
-}
-
-const CONTOURS = flattenGlyph();
-
-// 归一到「字形高 = 1、中心在原点、y 向下」的坐标，判定时就不用反复换算
-const GLYPH_W = GLYPH_BBOX.maxX - GLYPH_BBOX.minX;
-const GLYPH_UNIT_H = GLYPH_BBOX.maxY - GLYPH_BBOX.minY;
-const GLYPH_CX = (GLYPH_BBOX.minX + GLYPH_BBOX.maxX) / 2;
-const GLYPH_CY = (GLYPH_BBOX.minY + GLYPH_BBOX.maxY) / 2;
-const NORM_CONTOURS = CONTOURS.map((c) => c.map(([gx, gy]) => [
-  (gx - GLYPH_CX) / GLYPH_UNIT_H,
-  -(gy - GLYPH_CY) / GLYPH_UNIT_H,
-]));
-
-/** 判断归一化坐标（-0.5..0.5 为字形高）里的点是否在字形内（非零环绕规则） */
-function inGlyph(nx, ny) {
-  let winding = 0;
-  for (const c of NORM_CONTOURS) {
-    for (let i = 0; i < c.length; i += 1) {
-      const [x1, y1] = c[i];
-      const [x2, y2] = c[(i + 1) % c.length];
-      if (y1 <= ny && y2 > ny) {
-        if ((x2 - x1) * (ny - y1) - (nx - x1) * (y2 - y1) > 0) winding += 1;
-      } else if (y1 > ny && y2 <= ny) {
-        if ((x2 - x1) * (ny - y1) - (nx - x1) * (y2 - y1) < 0) winding -= 1;
-      }
-    }
-  }
-  return winding !== 0;
-}
-
-/** 点是否在圆角矩形内（像素坐标系 0..size） */
-function inRoundedRect(x, y, size, r) {
-  if (r <= 0) return x >= 0 && x <= size && y >= 0 && y <= size;
-  const px = Math.min(Math.max(x, r), size - r);
-  const py = Math.min(Math.max(y, r), size - r);
+/** 点是否在圆角矩形内（x0,y0,w,h,r） */
+function inRoundRect(x, y, x0, y0, w, h, r) {
+  if (x < x0 || x > x0 + w || y < y0 || y > y0 + h) return false;
+  const px = Math.min(Math.max(x, x0 + r), x0 + w - r);
+  const py = Math.min(Math.max(y, y0 + r), y0 + h - r);
   return (x - px) ** 2 + (y - py) ** 2 <= r * r;
+}
+
+/** 点是否在一条圆头线段上 */
+function onSegment(x, y, x1, y1, x2, y2, half) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 === 0 ? 0 : Math.min(1, Math.max(0, ((x - x1) * dx + (y - y1) * dy) / len2));
+  const cx = x1 + t * dx;
+  const cy = y1 + t * dy;
+  return (x - cx) ** 2 + (y - cy) ** 2 <= half * half;
+}
+
+/** 点是否在多边形内（射线法；书签是个凹五边形） */
+function inPolygon(x, y, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i, i += 1) {
+    const [xi, yi] = pts[i];
+    const [xj, yj] = pts[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+const blend = (a, b, alpha) => [
+  a[0] * (1 - alpha) + b[0] * alpha,
+  a[1] * (1 - alpha) + b[1] * alpha,
+  a[2] * (1 - alpha) + b[2] * alpha,
+];
+
+/** 64 单位坐标里某点应该是什么颜色（先按层算好；采样时再由外向内判定） */
+function inTile(x, y, fullBleed) {
+  return fullBleed || inRoundRect(x, y, 0, 0, UNITS, UNITS, TILE_RX);
+}
+function colorAt(x, y) {
+  const onBook = inRoundRect(x, y, BOOK.x, BOOK.y, BOOK.w, BOOK.h, BOOK.rx);
+  if (onBook) {
+    let c = INK;
+    if (onSegment(x, y, SPINE.x, SPINE.y1, SPINE.x, SPINE.y2, SPINE.half)) c = blend(c, SPINE.color, SPINE.alpha);
+    if (onSegment(x, y, PAGE_LINE.x1, PAGE_LINE.y, PAGE_LINE.x2, PAGE_LINE.y, PAGE_LINE.half)) {
+      c = blend(c, PAGE_LINE.color, PAGE_LINE.alpha);
+    }
+    // 书签尾巴画在最上层（和书封同是墨色，盖住底边与页边）
+    if (inPolygon(x, y, BOOKMARK)) c = INK;
+    return c;
+  }
+  if (inPolygon(x, y, BOOKMARK)) return INK;
+  return TILE;
 }
 
 /**
  * 渲染图标（4×4 超采样抗锯齿）。
- * 每层按「字形 > 圆印 > 纸底」叠：先看采样点落在哪一层，再按覆盖率合成。
- * @param {number} size 边长
+ * @param {number} size 边长（px）
  * @param {{ fullBleed?: boolean }} opts fullBleed=true 时满铺纸底（遮罩版 / iOS 版）
  */
 function renderIcon(size, { fullBleed = false } = {}) {
   const rgba = Buffer.alloc(size * size * 4);
   const k = size / UNITS;
-  const radius = fullBleed ? 0 : TILE_RX * k;
-  const cx = SEAL_CX * k;
-  const cy = SEAL_CY * k;
-  const rr = SEAL_R * k;
-  const glyphUnit = GLYPH_H * k;   // 「字形高 = 1」在像素里的长度
   const SS = 4;
   const samples = SS * SS;
 
@@ -225,21 +181,14 @@ function renderIcon(size, { fullBleed = false } = {}) {
       let bSum = 0;
       for (let sy = 0; sy < SS; sy += 1) {
         for (let sx = 0; sx < SS; sx += 1) {
-          const x = px + (sx + 0.5) / SS;
-          const y = py + (sy + 0.5) / SS;
-          if (!fullBleed && !inRoundedRect(x, y, size, radius)) continue;
+          const ux = (px + (sx + 0.5) / SS) / k;
+          const uy = (py + (sy + 0.5) / SS) / k;
+          if (!inTile(ux, uy, fullBleed)) continue;
           tileHits += 1;
-          // 归一化到「圆印中心为原点、字形高 = 1」的坐标
-          const ux = (x - cx) / glyphUnit;
-          const uy = (y - cy) / glyphUnit;
-          let color = TILE;
-          if (ux * ux + uy * uy <= (rr / glyphUnit) ** 2) {
-            color = INK;
-            if (Math.abs(ux) <= 0.55 && Math.abs(uy) <= 0.55 && inGlyph(ux, uy)) color = PAPER;
-          }
-          rSum += color[0];
-          gSum += color[1];
-          bSum += color[2];
+          const c = colorAt(ux, uy);
+          rSum += c[0];
+          gSum += c[1];
+          bSum += c[2];
         }
       }
       const idx = (py * size + px) * 4;

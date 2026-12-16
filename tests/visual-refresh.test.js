@@ -21,7 +21,6 @@
 
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -609,45 +608,57 @@ describe('★ 课表：今天只用一个墨色圆点；课程块黑白色阶', 
 // 5. 品牌印记 / 图标 / 字体
 // ============================================================
 
-describe('★ 品牌印记与图标：纸底圆印 + 墨色「守」（wght 800）', () => {
-  test('★★ 侧栏 / 登录页用同一枚纸底圆印；字形是粗体那份（不是细体 wght 200）', () => {
+describe('★ 品牌印记与图标：纸底 + 墨色合上的书 + 书签（定稿 ④）', () => {
+  test('★★ 侧栏 / 登录页用同一枚「书 + 书签」印记；不是汉字图标，也不是旧书本里线稿 / 圆印', async () => {
     assert.match(layoutRaw, /export function brandMark\(/, 'layout.js 里要有 brandMark()');
-    assert.match(layoutRaw, /<span class="brand__mark">\$\{brandMark\(34\)\}<\/span>/, '侧栏品牌印记没换成纸底圆印');
-    // 三层：暖纸色圆角方块 → 墨色圆印 → 纸色衬线「守」
-    assert.match(layoutRaw, /<rect width="64" height="64" rx="14" fill="#f5f3ef"\/>/, '印章底应该是暖纸色圆角方块（不再是整块墨）');
-    assert.match(layoutRaw, /<circle cx="32" cy="31\.6" r="24\.2" fill="#161513"\/>/, '应该有一枚墨色圆印');
-    assert.match(layoutRaw, /fill="#f6f4f0"/, '印里的「守」应该是纸色');
-    assert.ok(!/rx="14" fill="#161513"/.test(layoutRaw), '又变回整块墨底了（那是字太细、被嫌丑的那版）');
-    assert.ok(!/brand__mark">\$\{icon\('book'/.test(layoutRaw), '侧栏还在用旧的书本图标当品牌标');
+    assert.match(layoutRaw, /<span class="brand__mark">\$\{brandMark\(34\)\}<\/span>/, '侧栏品牌印记没换成书本印记');
+    // 纸底 + 墨色书封 + 页边 / 书脊 / 垂出来的书签
+    assert.match(layoutRaw, /<rect width="64" height="64" rx="14" fill="#f5f3ef"\/>/, '图标底应该是暖纸色圆角方块');
+    assert.match(layoutRaw, /const BRAND_BOOK = \{ x: 17, y: 10\.5, w: 30, h: 35\.5, rx: 4\.5 \};/, '书封几何缺了 / 被动过');
+    assert.match(layoutRaw, /const BRAND_BOOKMARK = 'M36\.5 37\.5h7V54l-3\.5-4\.2L36\.5 54Z'/, '书签尾巴的形状没了');
+    assert.ok(!/rx="14" fill="#161513"/.test(layoutRaw), '又变回整块墨底了（那是被嫌丑的第二版）');
+    assert.ok(!/<circle cx="32" cy="31\.6" r="24\.2"/.test(layoutRaw), '还是上一版圆印 —— 用户选了 ④ 书本');
+    assert.ok(!/BRAND_MARK_PATH/.test(layoutRaw), '还在用汉字字形当图标 —— 用户选了不上汉字的 ④');
+    assert.ok(!/brand__mark">\$\{icon\('book'/.test(layoutRaw), '侧栏还在用旧的书本线稿图标当品牌标');
     const settingsRaw = fs.readFileSync(path.join(root, 'src/web/pages/settings.js'), 'utf8');
     assert.match(settingsRaw, /brandMark\(46\)/);
-    assert.ok(!/brand__mark">\$\{icon\('book'/.test(settingsRaw), '登录页还在用旧的书本图标');
-    // 同一个字形轮廓：layout / favicon / make-icons 三处一致（都不依赖系统字体）
-    const d = /const BRAND_MARK_PATH = '([^']+)'/.exec(layoutRaw)?.[1];
-    assert.ok(d && d.length > 800, '品牌印记的字形轮廓太短 —— 像是没把 path 写进去');
-    assert.ok(favicon.includes(d), 'favicon.svg 和侧栏用的不是同一个字形轮廓');
-    assert.ok(makeIcons.includes(d), 'make-icons.js 和侧栏用的不是同一个字形轮廓');
-    // ★ 字重：必须是 wght 800 的粗宋那份。
-    //   第一版图标被嫌丑的主因就是用了可变字体的默认字重 wght 200（最细那档）——
-    //   34px 的侧栏里只剩几根发丝，16px 直接糊掉。重新抽轮廓后这里要跟着更新。
-    assert.equal(crypto.createHash('sha256').update(d).digest('hex').slice(0, 16), '385eee0b116bc2ab',
-      '品牌字形不是 wght 800 的那份（换成默认 200 细体就会红）—— 细体在 16–34px 会糊');
+    assert.ok(!/brand__mark">\$\{icon\('book'/.test(settingsRaw), '登录页还在用旧的书本线稿图标');
+
+    // 真渲染一遍 brandMark(34)：书封 + 页边 + 书脊 + 书签尾巴都在，顺序/颜色都对
+    const { brandMark } = await import('../src/web/layout.js');
+    const mark = brandMark(34);
+    assert.match(mark, /^<svg class="brand-mark" width="34" height="34" viewBox="0 0 64 64"/);
+    assert.match(mark, /<rect width="64" height="64" rx="14" fill="#f5f3ef"\/>/, '印记底应该是纸色');
+    assert.match(mark, /<rect x="17" y="10\.5" width="30" height="35\.5" rx="4\.5" fill="#161513"\/>/, '书封（墨色）没画出来');
+    assert.match(mark, /<path d="M21\.5 41\.5h21" fill="none" stroke="#f5f3ef" stroke-opacity="0\.55" stroke-width="1\.6" stroke-linecap="round"\/>/, '底部书页边没画出来');
+    assert.match(mark, /<path d="M23\.5 15\.5v21" fill="none" stroke="#f6f4f0" stroke-opacity="0\.3" stroke-width="1\.6" stroke-linecap="round"\/>/, '书脊没画出来');
+    assert.match(mark, /<path d="M36\.5 37\.5h7V54l-3\.5-4\.2L36\.5 54Z" fill="#161513"\/>/, '书签尾巴没画出来（或不是墨色）');
+    // 书在书签之后画：书签尾巴盖在书封底边上，不是被书封盖住
+    assert.ok(mark.indexOf('M36.5 37.5') > mark.indexOf('x="17" y="10.5"'), '书签尾巴要画在书封之后');
+
+    // 三处同一套几何：layout / favicon / make-icons（改一处漏一处会慢慢长歪）
+    assert.ok(favicon.includes('<rect x="17" y="10.5" width="30" height="35.5" rx="4.5" fill="#161513"/>'), 'favicon.svg 的书封几何和侧栏对不上');
+    assert.ok(favicon.includes('M36.5 37.5h7V54l-3.5-4.2L36.5 54Z'), 'favicon.svg 少了书签尾巴');
+    assert.ok(favicon.includes('M21.5 41.5h21'), 'favicon.svg 少了底部书页边');
+    assert.ok(favicon.includes('M23.5 15.5v21'), 'favicon.svg 少了书脊');
+    assert.ok(makeIcons.includes('const BOOK = { x: 17, y: 10.5, w: 30, h: 35.5, rx: 4.5 };'), 'make-icons.js 的书封几何和侧栏对不上');
+    assert.ok(makeIcons.includes('const BOOKMARK = [[36.5, 37.5], [43.5, 37.5], [43.5, 54], [40, 49.8], [36.5, 54]];'), 'make-icons.js 的书签尾巴和 SVG 对不上');
+    assert.ok(makeIcons.includes('const PAGE_LINE = { x1: 21.5, x2: 42.5, y: 41.5,'), 'make-icons.js 的页边位置和 SVG 对不上');
+    assert.ok(makeIcons.includes('const SPINE = { x: 23.5, y1: 15.5, y2: 36.5,'), 'make-icons.js 的书脊位置和 SVG 对不上');
   });
 
-  test('★★ favicon / 主屏图标 / manifest / theme-color 全部换成纸底圆印（黑白）', () => {
+  test('★★ favicon / 主屏图标 / manifest / theme-color 全部换成纸底书本（黑白）', () => {
     assert.ok(favicon.includes('fill="#f5f3ef"'), 'favicon 底应该是暖纸色');
-    assert.ok(favicon.includes('<circle cx="32" cy="31.6" r="24.2" fill="#161513"/>'), 'favicon 少了墨色圆印');
-    assert.ok(favicon.includes('fill="#f6f4f0"'), 'favicon 少了纸色「守」');
+    assert.ok(favicon.includes('<rect x="17" y="10.5" width="30" height="35.5" rx="4.5" fill="#161513"/>'), 'favicon 少了墨色书封');
+    assert.ok(favicon.includes('M36.5 37.5h7V54l-3.5-4.2L36.5 54Z'), 'favicon 少了书签尾巴');
     assert.ok(!/linearGradient|#4a4cb8|#6062d8|#fff\b/.test(favicon), 'favicon 里还留着旧的靛蓝渐变 / 白描边');
     assert.equal(manifest.theme_color, '#f1f0ec');
     assert.equal(manifest.background_color, '#f1f0ec');
     assert.match(layoutRaw, /<meta name="theme-color" content="#f1f0ec">/);
     assert.ok(!/COLOR_A|0x60, 0x62|0x4a, 0x4c/.test(makeIcons), 'make-icons.js 里还留着旧的靛蓝配色');
     assert.match(makeIcons, /const TILE = \[0xf5, 0xf3, 0xef\]/, '图标底应该是暖纸色');
-    assert.match(makeIcons, /const INK = \[0x16, 0x15, 0x13\]/, '圆印应该是墨色');
-    assert.match(makeIcons, /const PAPER = \[0xf6, 0xf4, 0xf0\]/, '印里的字应该是纸色');
-    assert.match(makeIcons, /const SEAL_R = 24\.2/, 'make-icons 要画同一枚圆印（半径 24.2）');
-    assert.match(makeIcons, /const GLYPH_H = 29\.5/, 'make-icons 里「守」的高度要和 SVG 一致（29.5）');
+    assert.match(makeIcons, /const INK = \[0x16, 0x15, 0x13\]/, '书封应该是墨色');
+    assert.match(makeIcons, /const PAPER = \[0xf6, 0xf4, 0xf0\]/, '书脊应该是象牙白');
     // 三种裁切：maskable / apple-touch 满铺纸底（系统自己加圆角）；普通图标保留圆角
     assert.match(makeIcons, /icon-maskable\.png[^\n]*fullBleed: true/, '安卓遮罩版应该满铺纸底');
     assert.match(makeIcons, /apple-touch-icon\.png[^\n]*fullBleed: true/, 'apple-touch 应该满铺纸底（iOS 会自己加圆角）');
