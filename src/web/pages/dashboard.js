@@ -241,8 +241,10 @@ function assignmentRow(a) {
   const tone = a.urgency === 'overdue' ? 'danger'
     : a.urgency === 'urgent' ? 'warn'
       : a.urgency === 'soon' ? 'primary' : 'neutral';
+  // 作业和考试是两个页面：点进去要落到各自那一页
+  const base = a.isExam ? '/exams' : '/assignments';
   return `<li class="task">
-  <a class="task__main" href="/assignments?highlight=${a.id}">
+  <a class="task__main" href="${base}?highlight=${a.id}">
     <span class="task__title">${escapeHtml(a.title)}</span>
     <span class="task__meta">
       ${a.course_name ? `<span class="dot" style="--dot-color:${escapeHtml(a.course_color || '#3a63e8')}"></span>${escapeHtml(a.course_name)} · ` : ''}

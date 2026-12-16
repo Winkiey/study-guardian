@@ -170,6 +170,7 @@ describe('令牌引用不许写错名字', () => {
       'size', 'delay', 'tx', 'ty', 'rot', // 动画参数（入场位移、旋转、错峰延迟）
       'now-offset',   // 课表「当前时间线」的纵向位置，由 app.js 按实测行高算出来再 setProperty
       'pct',          // 课表「正在上课」进度条的宽度百分比：服务端内联渲染一份，之后 app.js 每秒更新
+      'tabbar-cols',  // 底部导航的列数：layout.js 内联在 <nav class="tabbar"> 上（社区下线时导航项会少一个）
     ]);
 
     const missing = new Set();

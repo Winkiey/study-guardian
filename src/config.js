@@ -224,6 +224,23 @@ export const config = {
    */
   inviteCode: env('INVITE_CODE', ''),
 
+  /**
+   * 校友社区总开关。
+   *
+   * 2026-12 起默认**关闭**（用户要求先把社区下线，相关代码全部保留，
+   * 以后要重新上线就在 .env 里加一行 `ENABLE_COMMUNITY=1` 重启即可）。
+   *
+   * 关着的时候：
+   *   · 导航里没有「社区」入口（侧边栏和手机底部导航都没有）
+   *   · /community 和 /community/:id 直接 404
+   *   · 资料库里所有「公开给同校」的入口都不渲染（公开开关、批量公开条、
+   *     「同校可见」徽标、学校相关警告），公开接口也拒绝
+   *   · 头像/资料的跨用户可见性退回「只有本人能看」
+   *
+   * 默认关、而不是默认开：要下线的时候忘了关，恰恰是最不想发生的那一种失误。
+   */
+  enableCommunity: envBool('ENABLE_COMMUNITY', false),
+
   /** 生产模式标记，用于关闭调试信息 */
   isDev: env('NODE_ENV', 'development') !== 'production',
 };

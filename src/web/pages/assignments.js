@@ -43,19 +43,7 @@ export function assignmentsPage({
 }) {
   const activeCount = assignments.filter((a) => a.status !== 'done').length;
 
-  // ⚠️ 考试和作业**分成两段**，不混在同一个列表里。
-  //    理由不是"分类好看"，而是这两件事的紧迫感不一样：
-  //    作业晚交还有商量的余地，考试到点就进考场。
-  //    混在一起按时间排的时候，一条考试会被三份作业淹没 ——
-  //    而它是这堆东西里唯一**不可延期**的。
-  //
-  //    两段各排各的：考试按**开考时间正序**（就那么几场，看时间线最直观），
-  //    作业保持原来的**紧急程度分组**（作业多，分组才扫得动）。
-  const examList = assignments.filter((a) => a.isExam);
-  const hwList = assignments.filter((a) => !a.isExam);
-  const examPending = examList.filter((a) => a.status !== 'done').length;
-  const hwPending = hwList.filter((a) => a.status !== 'done').length;
-
+  // 这一页只有**作业** —— 考试搬到了独立页面 /exams（见文件末尾的 examsPage）。
   // 「待办」视图里完成的作业会从列表消失。告诉前端这件事，
   // 它才知道打勾之后该把整张卡片做退场动画，而不是让它原地变灰。
   // 让服务端说了算，比前端去猜当前是哪个筛选页可靠。
@@ -65,10 +53,10 @@ export function assignmentsPage({
 ${pageHeader({
     title: '作业',
     // 副标题跟着当前筛选走：在「已逾期」页说「共 12 项待办」是答非所问。
-    // 待办的两个数分开写 —— 合成一个数的时候，一条考试会被淹没在三份作业里。
+    // 这一页只数作业（考试在 /exams，有它自己的角标和统计）。
     subtitle: filters.status === 'overdue'
       ? `${activeCount} 项已逾期${filters.courseId ? '（已按课程筛选）' : ''}`
-      : `${pendingLine(examPending, hwPending)}${filters.courseId ? '（已按课程筛选）' : ''}`,
+      : `共 ${Number(stats.pendingHomework ?? activeCount)} 项作业待办${filters.courseId ? '（已按课程筛选）' : ''}`,
     actions: `<button type="button" class="btn btn--primary" data-new-assignment>${icon('plus', 17)}<span>新建作业</span></button>`,
   })}
 
@@ -79,11 +67,7 @@ ${pageHeader({
   <div class="stat ${stats.dueToday > 0 ? 'stat--warn' : ''}">
     <span class="stat__label">今天截止</span><span class="stat__value">${stats.dueToday}</span>
   </div>
-  <div class="stat"><span class="stat__label">待办合计</span><span class="stat__value">${stats.pending}</span>
-    ${/* 把「待办 N」拆开写出来。一个混在一起的数字看不出"其中有一条是考试"，
-         而这两件事的紧迫感不一样。 */ ''}
-    <span class="stat__sub">作业 ${stats.pendingHomework} · 考试 ${stats.pendingExams}</span>
-  </div>
+  <div class="stat"><span class="stat__label">待办合计</span><span class="stat__value">${stats.pending}</span></div>
   <div class="stat"><span class="stat__label">已完成</span><span class="stat__value">${stats.done}</span></div>
 </section>
 
@@ -126,9 +110,8 @@ ${activeCount === 0 && filters.status !== 'done' && filters.status !== 'all'
           ? `<a class="btn btn--outline" href="/assignments">${icon('chevronRight', 15)}<span>看全部待办</span></a>`
           : `<button type="button" class="btn btn--primary" data-new-assignment>${icon('plus', 17)}<span>新建作业</span></button>`,
       })
-      : `${examSection(examList, hidesDone, highlightId, filters)}
-${GROUP_META.map((meta) => {
-        const list = (grouped[meta.key] || []).filter((a) => !a.isExam);
+      : `${GROUP_META.map((meta) => {
+        const list = grouped[meta.key] || [];
         if (!list.length) return '';
         return `<section class="group" id="group-${meta.key}">
     <div class="group__head">
@@ -139,8 +122,7 @@ ${GROUP_META.map((meta) => {
       ${list.map((a) => assignmentCard(a, highlightId)).join('')}
     </div>
   </section>`;
-      }).join('')}${hwList.length === 0 && examList.length > 0 ? `
-<p class="muted small">没有待办的作业。</p>` : ''}`}
+      }).join('')}`}
 
 ${renderAssignmentForm({ courses, channels, defaultOffsets })}
 `;
@@ -149,42 +131,98 @@ ${renderAssignmentForm({ courses, channels, defaultOffsets })}
 }
 
 /**
- * 「等待即将到来的考试」那一行字。
+ * 考试页（/exams）。
  *
- * 两个数都写出来，而不是一个合计：一条考试混在三份作业里的时候，
- * 那个"4"完全看不出其中有一件是不可延期的。
- * 只在**确实有考试**的时候才带考试那半句，否则每句话都拖一条尾巴。
+ * 和作业分开成两个页面：两件事的紧迫感不一样 —— 作业晚交还有商量的余地，
+ * 考试到点就进考场，混在同一个列表里的时候一条考试会被三份作业淹没。
+ *
+ * 考试**按开考时间正序**排，不按紧急程度分组：一学期就那么几场，
+ * 直接看时间线最直观；而且「逾期」对考试没有补交这回事。
  */
-function pendingLine(examPending, hwPending) {
-  if (!examPending && !hwPending) return '共 0 项待办';
-  if (!examPending) return `共 ${hwPending} 项作业待办`;
-  if (!hwPending) return `共 ${examPending} 场考试`;
-  return `共 ${hwPending + examPending} 项待办（作业 ${hwPending} · 考试 ${examPending}）`;
-}
+export function examsPage({
+  user,
+  assignments,
+  courses,
+  stats,
+  filters,
+  channels,
+  defaultOffsets,
+  highlightId,
+}) {
+  const activeCount = assignments.filter((a) => a.status !== 'done').length;
+  const hidesDone = filters.status !== 'done' && filters.status !== 'all';
+  const exams = [...assignments].sort(
+    (a, b) => String(a.due_at || '9999').localeCompare(String(b.due_at || '9999')),
+  );
+  const pending = Number(stats.pendingExams ?? activeCount);
 
-/**
- * 考试那一段。
- *
- * 按**开考时间正序**排，不按紧急程度分组：考试一学期就那么几场，
- * 直接看时间线最直观；而且考试"逾期"这件事没有意义 ——
- * 考完了就是考完了，不存在"补交"。
- */
-function examSection(list, hidesDone, highlightId, filters) {
-  if (!list.length) return '';
-  const exams = [...list].sort((a, b) => String(a.due_at || '').localeCompare(String(b.due_at || '')));
-  return `<section class="group group--exam" id="group-exam">
+  const body = `
+${pageHeader({
+    title: '考试',
+    subtitle: filters.status === 'overdue'
+      ? `${activeCount} 场已过期${filters.courseId ? '（已按课程筛选）' : ''}`
+      : `共 ${pending} 场考试待考${filters.courseId ? '（已按课程筛选）' : ''}`,
+    actions: `<button type="button" class="btn btn--primary" data-new-assignment data-kind="exam">${icon('plus', 17)}<span>新建考试</span></button>`,
+  })}
+
+<section class="stat-grid stat-grid--4">
+  <div class="stat ${stats.overdue > 0 ? 'stat--danger' : ''}">
+    <span class="stat__label">已过期</span><span class="stat__value">${stats.overdue}</span>
+  </div>
+  <div class="stat ${stats.dueToday > 0 ? 'stat--warn' : ''}">
+    <span class="stat__label">今天开考</span><span class="stat__value">${stats.dueToday}</span>
+  </div>
+  <div class="stat"><span class="stat__label">待考合计</span><span class="stat__value">${pending}</span></div>
+  <div class="stat"><span class="stat__label">已完成</span><span class="stat__value">${stats.done}</span></div>
+</section>
+
+<div class="toolbar">
+  <div class="filter-tabs">
+    <a class="filter-tab${!filters.status ? ' is-active' : ''}"${!filters.status ? ' aria-current="page"' : ''} href="/exams${filters.courseId ? `?courseId=${filters.courseId}` : ''}">待考</a>
+    <a class="filter-tab${filters.status === 'overdue' ? ' is-active' : ''}"${filters.status === 'overdue' ? ' aria-current="page"' : ''} href="/exams?status=overdue">已过期</a>
+    <a class="filter-tab${filters.status === 'done' ? ' is-active' : ''}"${filters.status === 'done' ? ' aria-current="page"' : ''} href="/exams?status=done">已完成</a>
+    <a class="filter-tab${filters.status === 'all' ? ' is-active' : ''}"${filters.status === 'all' ? ' aria-current="page"' : ''} href="/exams?status=all">全部</a>
+  </div>
+  ${courses.length ? `
+  <form class="inline-form" method="get" action="/exams">
+    ${filters.status ? `<input type="hidden" name="status" value="${escapeHtml(filters.status)}">` : ''}
+    <select class="input input--sm" name="courseId" onchange="this.form.submit()">
+      <option value="">全部课程</option>
+      ${courses.map((c) => `<option value="${c.id}"${String(filters.courseId) === String(c.id) ? ' selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+    </select>
+  </form>` : ''}
+  <div class="toolbar__spacer"></div>
+  ${channels.length === 0
+      ? `<a class="badge badge--warn" href="/settings#notify">${icon('alert', 14)} 未配置提醒渠道</a>`
+      : `<span class="muted small">提醒将发送到：${channels.map((c) => escapeHtml(c.name)).join('、')}</span>`}
+</div>
+
+${activeCount === 0 && filters.status !== 'done' && filters.status !== 'all'
+      ? emptyState({
+        level: 2,
+        icon: 'exam',
+        title: filters.status === 'overdue' ? '没有过期的考试' : '当前没有要考的试',
+        description: filters.status === 'overdue'
+          ? '手上的考试都还没到开考时间。'
+          : '新建考试时填上开考时间和考场，会提前一周、提前一天、当天早上 7 点提醒你。',
+        action: filters.status === 'overdue'
+          ? `<a class="btn btn--outline" href="/exams">${icon('chevronRight', 15)}<span>看全部待考</span></a>`
+          : `<button type="button" class="btn btn--primary" data-new-assignment data-kind="exam">${icon('plus', 17)}<span>新建考试</span></button>`,
+      })
+      : `<section class="group group--exam" id="group-exam">
     <div class="group__head">
       <h2 class="group__title">考试 <span class="group__count">${exams.length}</span></h2>
-      <span class="muted small">按开考时间排；考试不能延期，所以单独放一栏</span>
+      <span class="muted small">按开考时间排</span>
     </div>
     <div class="assignment-list"${hidesDone ? ' data-hides-done="1"' : ''}>
       ${exams.map((a) => assignmentCard(a, highlightId)).join('')}
     </div>
-  </section>
-  ${/* 这一段和下面的作业之间要有个明显的分界，否则看起来还是一个大列表 */ ''}
-  <div class="group-divider" role="presentation">
-    <span>${filters.status === 'done' || filters.status === 'all' ? '作业' : '作业待办'}</span>
-  </div>`;
+  </section>`}
+
+${renderAssignmentForm({ courses, channels, defaultOffsets })}
+`;
+
+  return { title: '考试', active: 'exams', body };
 }
 
 function assignmentCard(a, highlightId) {
@@ -205,10 +243,12 @@ function assignmentCard(a, highlightId) {
     <header class="assignment__head">
       <h3 class="assignment__title">${escapeHtml(a.title)}</h3>
       <div class="assignment__badges">
-        ${a.isExam ? badge('考试', 'warn') : ''}
+        ${/* 状态（进行中 / 已完成）和进度、得分都不在卡片上显示了 ——
+             用户的原话是「状态、进度、得分我觉得没必要，删除」。
+             还剩「完成没有」这一个状态：卡片左边那个勾选框就是它，
+             勾上就是做完了，不再用徽标重复说一遍。 */ ''}
         ${a.priority === 2 ? badge('高优先级', 'danger') : ''}
-        ${a.status === 'doing' ? badge('进行中', 'primary') : ''}
-        ${isDone ? badge('已完成', 'success') : badge(URGENCY_LABELS[a.urgency] || '', tone)}
+        ${isDone ? '' : badge(URGENCY_LABELS[a.urgency] || '', tone)}
       </div>
     </header>
 
@@ -225,11 +265,6 @@ function assignmentCard(a, highlightId) {
 
     ${a.description ? `<p class="assignment__desc">${escapeHtml(a.description.slice(0, 200))}${a.description.length > 200 ? '…' : ''}</p>` : ''}
 
-    ${a.progress > 0 && a.progress < 100 ? `
-      <div class="progress progress--sm">
-        <div class="progress__bar" style="width:${a.progress}%"></div>
-      </div>` : ''}
-
     <div class="assignment__foot">
       ${offsets.length
       ? `<span class="reminder-tags" title="这些时间点会推送提醒到你的手机">
@@ -239,7 +274,6 @@ function assignmentCard(a, highlightId) {
         </span>`
       : '<span class="muted small">未设置提醒</span>'}
       ${a.material_title ? `<span class="meta-item">${icon('folder', 14)} ${escapeHtml(a.material_title)}</span>` : ''}
-      ${a.score !== null && a.score !== undefined ? `<span class="meta-item">得分 ${escapeHtml(String(a.score))} / ${escapeHtml(String(a.full_score ?? 100))}</span>` : ''}
       <div class="assignment__actions">
         <button type="button" class="btn btn--ghost btn--sm" data-edit-assignment="${a.id}">${icon('edit', 15)}<span>编辑</span></button>
         <button type="button" class="btn btn--ghost btn--sm btn--icon" data-delete-assignment="${a.id}" data-title="${escapeHtml(a.title)}" title="删除">${icon('trash', 15)}</button>
@@ -370,24 +404,9 @@ export function renderAssignmentForm({ courses, channels, defaultOffsets }) {
       <p class="field__help">全部不勾选时，会发送到所有已启用的渠道。</p>
     </div>` : ''}
 
-    <div class="form__row">
-      <div class="field">
-        <label class="field__label" for="af_status">状态</label>
-        <select id="af_status" class="input" name="status">
-          <option value="todo">未开始</option>
-          <option value="doing">进行中</option>
-          <option value="done">已完成</option>
-        </select>
-      </div>
-      <div class="field">
-        <label class="field__label" for="af_progress">进度（%）</label>
-        <input id="af_progress" class="input" type="number" name="progress" min="0" max="100" value="0">
-      </div>
-      <div class="field">
-        <label class="field__label" for="af_score">得分（选填）</label>
-        <input id="af_score" class="input" type="number" step="0.5" name="score" placeholder="出分后填">
-      </div>
-    </div>
+    ${/* 状态 / 进度 / 得分这三格已经删掉了（用户说没必要）。
+         完成与否只靠卡片左边的勾选框表达，不再有「进行中 / 已完成」这套状态。
+         接口和数据库里这些字段还在（老数据不丢），只是表单不再让填。 */ ''}
 
     <div class="form__actions">
       <button type="button" class="btn btn--ghost" data-modal-close>取消</button>

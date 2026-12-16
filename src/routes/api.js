@@ -421,6 +421,8 @@ export function registerApi(router) {
     //    同学看到的是「（没填昵称）」+ 问号头像，不知道是谁给的。
     //    收回（published=0）永远允许，不受这一条限制。
     if (publishedWanted(body)) {
+      // 社区下线时直接拒绝公开（收回 published=0 不受限 —— 那不是「公开」动作）
+      if (!config.enableCommunity) throw badRequest('校友社区已下线，不能把资料设为公开');
       const blocked = publishBlocker(ctx.user.id);
       if (blocked) throw badRequest(blocked);
     }
@@ -853,6 +855,8 @@ export function registerApi(router) {
   );
 
   router.post('/api/materials/publish', guard(async (ctx) => {
+    // 社区下线时整条接口 404（页面上也没有入口了）
+    if (!config.enableCommunity) throw notFound('校友社区已下线');
     const body = await readJson(ctx.req);
     const published = publishedWanted(body) ? 1 : 0;
 

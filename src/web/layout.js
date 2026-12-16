@@ -103,6 +103,10 @@ const ICON_PATHS = {
   compress: '<path d="M3 8h3a2 2 0 0 0 2-2V3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  // 考试：一张带勾的卷子。导航里和作业并排，图标得一眼能分开。
+  exam: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M9 14l2 2 4-4"/>',
+  // 社区（ENABLE_COMMUNITY 打开时导航会用到它）
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 21a6.5 6.5 0 0 1 13 0"/><path d="M16.5 5.2a3.5 3.5 0 0 1 0 6.6"/><path d="M18 14.5a6.5 6.5 0 0 1 3.5 6.5"/>',
 };
 
 /**
@@ -121,17 +125,27 @@ export function icon(name, size = 18) {
 // 导航配置
 // ============================================================
 
-export const NAV_ITEMS = [
+// 全部入口。作业和考试是**两个独立页面**（/assignments 只有作业、/exams 只有考试）——
+// 两件事的紧迫感不一样：作业晚交还有商量的余地，考试到点就进考场，
+// 混在一页里的时候一条考试会被三份作业淹没。
+const ALL_NAV_ITEMS = [
   { href: '/', label: '总览', icon: 'home', key: 'dashboard' },
   { href: '/timetable', label: '课程表', icon: 'calendar', key: 'timetable' },
   { href: '/courses', label: '课程', icon: 'book', key: 'courses' },
   { href: '/assignments', label: '作业', icon: 'check', key: 'assignments' },
+  { href: '/exams', label: '考试', icon: 'exam', key: 'exams' },
   { href: '/materials', label: '资料', icon: 'folder', key: 'materials' },
   // 校友社区。放在「资料」后面：社区里就是同校同学公开出来的资料，
   // 两个入口挨着，用户容易理解它们的关系。
+  // ⚠️ 社区可以下线（config.enableCommunity = false，默认就是关的）。
+  //    关着的时候这一项**整条不渲染** —— 入口留着但点进去 404 比没有入口更糟。
   { href: '/community', label: '社区', icon: 'users', key: 'community' },
   { href: '/settings', label: '设置', icon: 'settings', key: 'settings' },
 ];
+
+export const NAV_ITEMS = ALL_NAV_ITEMS.filter(
+  (item) => item.key !== 'community' || config.enableCommunity,
+);
 
 // ============================================================
 // 页面骨架
@@ -244,12 +258,14 @@ export function renderPage({ title, active, body, user, scripts = '', stats = {}
        而这个按钮的标签是**动作**（切换深浅色）而不是状态，所以不需要跟着变。 */ ''}
   <button type="button" class="theme-toggle theme-toggle--float" data-theme-toggle
           title="切换深色模式" aria-label="切换深浅色模式">${icon('moon', 18)}</button>`
-    : `<nav class="tabbar" aria-label="底部导航">
+    : `<nav class="tabbar" aria-label="底部导航" style="--tabbar-cols:${NAV_ITEMS.length}">
     ${/*
       之前这里是 NAV_ITEMS.slice(0, 5)，只放前五项。
       但手机端侧边栏是 display:none 的，而「设置」只存在于侧边栏里 ——
       结果是手机上根本进不去设置页，而 Bark 推送、作息表、学期全在那里。
-      所以六项全放，栏位也同步改成 6 列（见 app.css 的 .tabbar）。
+      所以全部放进来，**列数跟着导航项数走**（--tabbar-cols 内联在标签上，
+      CSS 用 repeat(var(--tabbar-cols), 1fr)）—— 不能再写死 7 或 8：
+      社区下线时会少一项，写死的列数会让最后一项换行，被固定高度的底栏裁掉。
     */ ''}
     ${NAV_ITEMS.map((item) => navLink(item, active, stats, true)).join('')}
   </nav>`}
@@ -284,26 +300,22 @@ function navLink(item, active, stats, compact = false) {
 /**
  * 角标的悬停说明。
  *
- * 「待办」这个角标只放得下一个数字，而那个数字里可能混着一条**不可延期**的
- * 考试 —— 悬停时把两个数说清楚，比在角标里塞「3·1」有用得多。
+ * 作业和考试现在各有各的角标：作业那一项数的是**作业**的待办，
+ * 考试那一项数的是**考试**的待考 —— 不需要再挤在一个角标里靠 title 解释。
  */
 function badgeTitle(key, stats) {
-  if (key !== 'assignments' || !(stats.pendingAssignments > 0)) return '';
-  const e = Number(stats.pendingExams || 0);
   const h = Number(stats.pendingHomework || 0);
-  if (!e) return `待办 ${stats.pendingAssignments} 项（都是作业）`;
-  if (!h) return `待办 ${stats.pendingAssignments} 项（都是考试）`;
-  return `待办 ${stats.pendingAssignments} 项：作业 ${h} · 考试 ${e}`;
+  const e = Number(stats.pendingExams || 0);
+  if (key === 'assignments' && h > 0) return `待办 ${h} 项作业`;
+  if (key === 'exams' && e > 0) return `待考 ${e} 场考试`;
+  return '';
 }
 
 function navBadge(key, stats) {
-  // ⚠️ 导航角标只放**一个**数字（合计），两个数分开放不下 ——
-  //    那一格只有几个像素宽，写成「3·1」没人看得懂。
-  //    但「分开显示」这件事不能因此丢掉：它落在三处看得清的地方 ——
-  //      · 这个角标的 title（悬停能看清「作业 3、考试 1」）
-  //      · 作业页副标题和统计卡（「作业 3 · 考试 1」）
-  //      · 作业页里考试和作业本来就是两段，各带各的数量
-  if (key === 'assignments' && stats.pendingAssignments > 0) return String(stats.pendingAssignments);
+  // 作业、考试、资料、社区各自一个数字。两个都数成合计的话，
+  // 作业角标里混着考试、考试角标里混着作业 —— 两个数字就都没意义了。
+  if (key === 'assignments' && stats.pendingHomework > 0) return String(stats.pendingHomework);
+  if (key === 'exams' && stats.pendingExams > 0) return String(stats.pendingExams);
   if (key === 'materials' && stats.materialCount > 0) return String(stats.materialCount);
   // 社区：同校同学**上次我看过之后**又公开/更新了几份。
   // 看过就清零（进社区页时记一次时间），所以它不是个永远挂着的数字 ——

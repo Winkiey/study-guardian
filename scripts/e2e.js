@@ -332,6 +332,10 @@ async function startServer(dataDir, port, extraEnv = {}) {
       RATE_LIMIT_AUTH_PER_MIN: '1000000',
       // 邀请码：多用户那一节要验证「没码进不来、有码才放行」
       INVITE_CODE: E2E_INVITE_CODE,
+      // 校友社区默认是下线的（config 里默认 false）。主实例把开关打开，
+      // 这样社区那几节（隔离、同校可见、角标…）照常能测；
+      // 「关着时社区入口/页面/公开接口都没了」在第 15 节用另一个实例单独验。
+      ENABLE_COMMUNITY: '1',
       NODE_ENV: 'test',
       // 覆盖项放最后：调用方指定的配置必须是最终生效的那一份
       ...extraEnv,
@@ -836,9 +840,13 @@ async function run() {
           return `${two(Math.floor(v / 60))}:${two(v % 60)}`;
         };
         const nowMin = now.getHours() * 60 + now.getMinutes();
-        // 23:40 之后不跑这一段：时间窗会跨午夜，而那是"坏数据"的场景，
-        // 不该拿来当"正在上课"的用例（写死"一定跑"会让晚上的构建莫名变红）
-        if (nowMin >= 23 * 60 + 20) {
+        // 时间窗是 [now-30, now+20]，所以**两头**碰到午夜都不能跑：
+        //   · 23:20 之后 → 结束时间跨到第二天（now+20 > 24:00）
+        //   · 00:30 之前 → 开始时间退到昨天（now-30 < 0），算出来的
+        //     23:46-00:36 是「结束早于开始」的坏数据，服务端会直接拒收
+        // 之前只挡了第一头，于是凌晨 00:00~00:30 跑的时候这一段会莫名其妙红。
+        // 不该拿坏数据当"正在上课"的用例（写死"一定跑"会让半夜的构建莫名变红）
+        if (nowMin >= 23 * 60 + 20 || nowMin < 30) {
           ok(`（这次跳过「正在上课」卡片：现在 ${hhmm(nowMin)} 太接近午夜，时间窗会跨天，不是失败）`,
             pageHasGrid);
         } else {
@@ -3895,11 +3903,16 @@ async function run() {
 
       // 栏位数必须等于导航项数：对不上会让最后一项换行，
       // 而 .tabbar 是固定高度，多出来的那一行会被裁掉、看不见也点不到。
+      // 现在列数不写死在 CSS 里，而是由 layout 在 <nav class="tabbar"> 上内联
+      // --tabbar-cols = 导航项数（社区下线时导航项会少一个，写死就会错位）。
       const cssText = (await req('GET', '/static/app.css')).text;
-      const cols = /\.tabbar\s*\{[^}]*grid-template-columns:\s*repeat\((\d+)/.exec(cssText)?.[1];
+      const cssUsesVar = /\.tabbar\s*\{[^}]*grid-template-columns:\s*repeat\(var\(--tabbar-cols/.test(cssText);
+      const cols = Number(/class="tabbar"[^>]*--tabbar-cols:(\d+)/.exec(homeNav.text)?.[1]);
+      ok('★★ 底部导航的栏位数由导航项数决定（不是写死的数字）', cssUsesVar,
+        'CSS 里 .tabbar 的 grid-template-columns 还在写死数字');
       ok('★ 底部导航的栏位数和导航项数一致',
-        cols === String(tabbarLinks.length),
-        `CSS ${cols} 列 vs 实际 ${tabbarLinks.length} 项`);
+        cols === tabbarLinks.length,
+        `--tabbar-cols=${cols} vs 实际 ${tabbarLinks.length} 项`);
 
       // 间距工具类必须排在所有组件之后。
       //
@@ -4592,6 +4605,11 @@ async function run() {
     // ---- 考试：作为一种日程，最实质的差别是提醒节奏 ----
     {
       const board = await req('GET', '/assignments');
+      // 建考试**之前**先记下作业页的「待办合计」—— 建完考试之后它不该变
+      //（考试不算进作业，这是作业页/考试页分开后的核心口径）
+      const hwPendingBefore = Number(/待办合计<\/span><span class="stat__value">(\d+)</.exec(board.text)?.[1]);
+      ok('（前提）作业页的「待办合计」读得出来',
+        Number.isFinite(hwPendingBefore), `读到的是 ${hwPendingBefore}`);
       ok('★ 作业页的表单里有「这是什么」（作业/考试）和考场/形式/范围',
         /name="kind"/.test(board.text)
         && /name="location"/.test(board.text)
@@ -4656,50 +4674,83 @@ async function run() {
         examRems.some((r) => /之远楼 301/.test(r.body) && /闭卷/.test(r.body)),
         '正文里没带考场所需的信息');
 
-      // 页面上的呈现
-      const withExam = await req('GET', '/assignments');
-      ok('★ 列表上标出了「考试」', /考试/.test(withExam.text) && /E2E 期末考试/.test(withExam.text));
-      ok('★ 卡片上直接写「开考」和考场（考生不用点开）',
-        /开考/.test(withExam.text) && /之远楼 301/.test(withExam.text));
+      // ---- 作业和考试分成两个页面：/assignments 只有作业、/exams 只有考试 ----
+      const hwPageWithExam = await req('GET', '/assignments');
+      const examPage = await req('GET', '/exams');
+      ok('★★ /exams 页能打开', examPage.status === 200, `状态码 ${examPage.status}`);
+      ok('★★ 考试卡片出现在 /exams 页上', /E2E 期末考试/.test(examPage.text));
+      ok('★★ 作业页（/assignments）里找不到这场考试 —— 两件事真的分开了',
+        !/E2E 期末考试/.test(hwPageWithExam.text),
+        '★ 考试还混在作业页里 —— 作业和考试没有真正分开');
+      ok('★ 考试卡片上直接写「开考」和考场（考生不用点开）',
+        /开考/.test(examPage.text) && /之远楼 301/.test(examPage.text));
+      ok('★ /exams 页把「考试」单独成段、按开考时间排',
+        examPage.text.includes('id="group-exam"') && /按开考时间排/.test(examPage.text));
+      ok('★ 作业页里没有考试那一段、也没有那条分界（两段式已经换成了两个页面）',
+        !hwPageWithExam.text.includes('group--exam')
+        && !hwPageWithExam.text.includes('group-divider'));
 
-      // ---- 考试和作业分成两段，不混在同一个列表里 ----
-      // 理由不是"分类好看"：作业晚交还有商量的余地，考试到点就进考场。
-      // 混在一起按时间排的时候，一条考试会被三份作业淹没 ——
-      // 而它是这堆东西里唯一**不可延期**的。
-      ok('★ 考试单独成段（有自己的标题和容器）',
-        withExam.text.includes('id="group-exam"') && /group--exam/.test(withExam.text),
-        '★ 考试还是混在作业那个列表里');
-      ok('★ 两段之间有看得见的分界（不是一个大列表）',
-        withExam.text.includes('group-divider'));
-      {
-        // ⚠️ 必须分段看：整页找「E2E 期末考试」的话，不管它落在哪一段都是绿的。
-        const examSecStart = withExam.text.indexOf('id="group-exam"');
-        const dividerAt = withExam.text.indexOf('group-divider');
-        ok('（前提）考试段和分界都在，而且顺序是「考试段 → 分界」',
-          examSecStart >= 0 && dividerAt > examSecStart,
-          `考试段在 ${examSecStart}、分界在 ${dividerAt}`);
-        const examSec = withExam.text.slice(examSecStart, dividerAt);
-        const hwSec = withExam.text.slice(dividerAt);
-        ok('★★ 考试卡片只在考试那一段里，作业段里没有它',
-          /E2E 期末考试/.test(examSec) && !/E2E 期末考试/.test(hwSec),
-          '★ 考试卡片落在了作业那一段（或者两段都有）');
-      }
+      // 导航里有「考试」入口；作业、考试各有各的角标和 title
+      ok('★ 导航里有「考试」入口（和「作业」并排）',
+        /href="\/exams"/.test(hwPageWithExam.text));
+      ok('★★ 作业角标只数作业、考试角标只数考试（各有各的 title）',
+        /nav__badge" title="待办 \d+ 项作业"/.test(hwPageWithExam.text)
+        && /nav__badge" title="待考 \d+ 场考试"/.test(examPage.text),
+        '角标还是一个混在一起的数字 —— 或者 title 没跟上');
 
-      // ---- 待办的两个数分开写 ----
-      const subMatch = /作业 (\d+) · 考试 (\d+)/.exec(withExam.text);
-      ok('★★ 页面上把待办拆成「作业 N · 考试 M」两个数',
-        Boolean(subMatch) && Number(subMatch[2]) >= 1,
-        '没找到拆开的两个数');
-      ok('★★ 拆开的两个数加起来等于「待办合计」（对不上就是两个数都错）',
-        (() => {
-          const total = Number(/待办合计<\/span><span class="stat__value">(\d+)</.exec(withExam.text)?.[1]);
-          if (!subMatch || !Number.isFinite(total)) return false;
-          return Number(subMatch[1]) + Number(subMatch[2]) === total;
-        })(),
-        '★ 「作业 N · 考试 M」加起来不等于「待办合计」');
-      ok('★ 导航角标的 title 里也说清了两个数（角标只有几个像素宽）',
-        /nav__badge" title="[^"]*考试/.test(withExam.text),
-        '角标只有一个数字、也没有说明 —— 那"分开显示"就没落地');
+      // ---- 两个页面各数各的 ----
+      const hwPendingAfter = Number(
+        /待办合计<\/span><span class="stat__value">(\d+)</.exec(hwPageWithExam.text)?.[1],
+      );
+      ok('★★ 建了一场考试之后，作业页的「待办合计」没变（考试不算进作业）',
+        hwPendingAfter === hwPendingBefore,
+        `建考试前 ${hwPendingBefore}，建完之后 ${hwPendingAfter}`);
+      const examPending = Number(
+        /待考合计<\/span><span class="stat__value">(\d+)</.exec(examPage.text)?.[1],
+      );
+      ok('★★ 考试页的「待考合计」只数考试（这里正好 1 场）',
+        examPending === 1, `读到的是 ${examPending}`);
+      ok('★ 作业页的统计卡里不再有「作业 N · 考试 M」那一行',
+        !/作业 \d+ · 考试 \d+/.test(hwPageWithExam.text));
+      ok('★ 「新建考试」按钮带着 kind=exam，作业页那个没有',
+        /data-new-assignment data-kind="exam"/.test(examPage.text)
+        && !/data-new-assignment data-kind="exam"/.test(hwPageWithExam.text));
+
+      // 前端：按钮上的 data-kind 只是「意图」，真正把弹窗里的「这是什么」默认选成
+      // 考试的是 app.js 里那两句。这里没有浏览器可点按钮，所以照项目里其它前端
+      // 断言的做法直接查源码（`★ 勾选逻辑在独立的初始化函数里` 也是这么查的）。
+      const appJsExam = await req('GET', '/static/app.js');
+      ok('★ 前端：新建时按按钮的 data-kind 决定默认类型（?new=1 也认考试页）',
+        /const newBtn = e\.target\.closest\('\[data-new-assignment\]'\)/.test(appJsExam.text)
+        && /newBtn\.dataset\.kind === 'exam'/.test(appJsExam.text)
+        && /form\.querySelector\('\[name=kind\]'\)\.value = kind === 'exam'/.test(appJsExam.text)
+        && /data-new-assignment\]\[data-kind="exam"\]/.test(appJsExam.text),
+        '按钮上是 exam，但弹窗没把「这是什么」默认成考试 —— 新建出来会是作业');
+      ok('★ 前端提交时不再带 status / progress / score（表单里已经没有这三格）',
+        !/status: raw\.status/.test(appJsExam.text)
+        && !/progress: Number\(raw\.progress/.test(appJsExam.text)
+        && !/score: raw\.score/.test(appJsExam.text),
+        '弹窗表单没有那三格了，但提交时还在读 raw.status 之类的字段');
+
+      // ---- 状态 / 进度 / 得分 已经从卡片和表单里删掉 ----
+      ok('★★ 作业卡片上不再有进度条',
+        !/class="progress progress--sm"/.test(hwPageWithExam.text));
+      ok('★★ 作业卡片上不再显示得分',
+        !/得分 \d/.test(hwPageWithExam.text) && !/得分 /.test(hwPageWithExam.text));
+      ok('★★ 新建表单里没有「状态 / 进度 / 得分」这三个输入框',
+        !/name="status"/.test(hwPageWithExam.text)
+        && !/name="progress"/.test(hwPageWithExam.text)
+        && !/name="score"/.test(hwPageWithExam.text));
+      ok('★ 「进行中 / 已完成」这两个状态徽标不再出现',
+        !/badge--primary">进行中/.test(hwPageWithExam.text)
+        && !/badge--success">已完成/.test(hwPageWithExam.text));
+      ok('★ 打勾完成还在（剩下的"状态"就是这个勾选框）',
+        hwPageWithExam.text.includes('data-toggle-assignment'));
+      ok('★ 考试的卡片和表单上也同样没有这三样',
+        !/name="status"/.test(examPage.text)
+        && !/name="progress"/.test(examPage.text)
+        && !/name="score"/.test(examPage.text)
+        && !/得分 /.test(examPage.text));
 
       // ★ 对照：作业的节奏不能被顺手改掉
       const hwMade = await req('POST', '/api/assignments', {
@@ -5450,6 +5501,88 @@ async function run() {
         }
         try {
           fs.rmSync(rlDataDir, { recursive: true, force: true });
+        } catch {
+          /* Windows 上偶发文件占用，忽略 */
+        }
+      }
+    }
+
+    // --------------------------------------------------------
+    section('15. 校友社区下线（ENABLE_COMMUNITY 关着 —— 这是默认值）');
+    // 用户要求：社区先下线，代码保留，以后可能重新上线。
+    // 主实例带着 ENABLE_COMMUNITY=1 跑（上面那些社区用例都还在测代码本身）；
+    // 这里用一个**开关关着**的独立实例，验证下线时用户真的看不到、进不去。
+    // --------------------------------------------------------
+
+    {
+      const offDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-e2e-nocom-'));
+      let offServer = null;
+      try {
+        // startServer 的默认 env 里把 ENABLE_COMMUNITY 设成了 '1'，这里显式覆盖成 '0'
+        offServer = await startServer(offDataDir, pickPort(), { ENABLE_COMMUNITY: '0' });
+        const off = createClient(offServer.baseUrl);
+
+        const setup = await off('POST', '/setup', {
+          form: { username: '孤岛', password: 'island123456', password2: 'island123456' },
+        });
+        ok('（前提）社区关着的实例也把账号建好了', setup.status === 302, `状态码 ${setup.status}`);
+
+        const navHrefs = (html, cls) => {
+          const m = html.match(new RegExp(`<nav class="${cls}"[\\s\\S]*?</nav>`));
+          return m ? [...m[0].matchAll(/href="([^"]+)"/g)].map((x) => x[1]) : [];
+        };
+
+        const home = await off('GET', '/');
+        const sidebar = navHrefs(home.text, 'nav');
+        const tabbar = navHrefs(home.text, 'tabbar');
+        ok('★★ 社区下线：侧边栏里没有「社区」入口',
+          !sidebar.some((h) => h.startsWith('/community')), `还列着：${sidebar.join(', ')}`);
+        ok('★★ 社区下线：手机底部导航里也没有',
+          !tabbar.some((h) => h.startsWith('/community')), `还列着：${tabbar.join(', ')}`);
+        ok('★ 作业和考试两个入口都在（社区下线不影响别的）',
+          sidebar.includes('/assignments') && sidebar.includes('/exams'), sidebar.join(', '));
+
+        const comm = await off('GET', '/community');
+        ok('★★ /community 返回 404（不是还能把页面打开）',
+          comm.status === 404, `状态码 ${comm.status}`);
+        const alumni = await off('GET', '/community/1');
+        ok('★★ /community/1 也返回 404', alumni.status === 404, `状态码 ${alumni.status}`);
+
+        // ⚠️ 先传一份资料：资料库为空时「批量设置公开」那条本来就不渲染 ——
+        //    不先传一份的话，下面那条断言会在空页面上空转（永远为真）。
+        const offUp = multipart({}, {
+          field: 'file', filename: '孤岛笔记.txt',
+          data: Buffer.from('社区下线测试'), mime: 'text/plain',
+        });
+        const offUpRes = await off('POST', '/api/materials', {
+          body: offUp.body,
+          headers: { 'Content-Type': offUp.contentType },
+        });
+        ok('（前提）社区关着的实例里传了一份资料',
+          offUpRes.status === 201, `状态码 ${offUpRes.status}`);
+
+        const mats = await off('GET', '/materials');
+        ok('（前提）资料库里真的有一份资料了',
+          mats.text.includes('孤岛笔记'), '没有资料 —— 下面两条断言会空转');
+        ok('★★ 资料库里没有「批量设置公开」那一条',
+          !mats.text.includes('data-bulk-publish'));
+        ok('★★ 资料的编辑表单里没有「公开给同校同学」那个勾选框',
+          !/name="published"/.test(mats.text) && !mats.text.includes('me_published'));
+        ok('★ 资料列表上不会有「同校可见」徽标', !mats.text.includes('同校可见'));
+
+        const pub = await off('POST', '/api/materials/publish', { json: { published: 1 } });
+        ok('★★ 批量公开接口在关着时是 404', pub.status === 404, `状态码 ${pub.status}`);
+
+        const settingsPageOff = await off('GET', '/settings');
+        ok('★ 设置页不再提「校友社区」',
+          !settingsPageOff.text.includes('校友社区'), '社区都下线了，设置页还在说校友社区');
+      } finally {
+        if (offServer?.child) {
+          killTree(offServer.child);
+          await new Promise((r) => setTimeout(r, 300));
+        }
+        try {
+          fs.rmSync(offDataDir, { recursive: true, force: true });
         } catch {
           /* Windows 上偶发文件占用，忽略 */
         }

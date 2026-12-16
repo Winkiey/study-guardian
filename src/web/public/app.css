@@ -3548,14 +3548,14 @@ button.filter-tab {
   /* 底部导航：半透明 + 毛玻璃，内容是「从它下面滑过去」的 */
   .tabbar {
     display: grid;
-    /* 列数必须和 layout.js 的 NAV_ITEMS **一样多**。手机上侧边栏是隐藏的，
-       底部导航是唯一的入口 —— 少一列就等于那个页面进不去（别再改回 5 了，
-       那是真实踩过的 bug）。加了「社区」之后是 7 个。
-       ⚠️ 改列数时别忘了同时看这两处：
-         · layout.js 的 NAV_ITEMS（项的个数）
-         · 手机上的字号（.tabbar .nav__label）：7 列时每个格子只有约 53px 宽，
-           两字标签刚好，三个字会被挤到换行 */
-    grid-template-columns: repeat(7, 1fr);
+    /* 列数**跟着导航项数走**：layout.js 在 <nav class="tabbar"> 上内联了
+       --tabbar-cols（当前导航项有几个），这里用它。
+       ⚠️ 别再写死数字：社区可以下线（ENABLE_COMMUNITY=false 时少一项），
+          写死的列数会让最后一项换行，而 .tabbar 是固定高度，换行的那个
+          会被裁掉 —— 看不见也点不到（以前写死过，是真实踩过的 bug）。
+       列数变了还要顺带看手机上的字号：项多时每格只有约 53px，两字标签刚好，
+       三个字会被挤到换行。 */
+    grid-template-columns: repeat(var(--tabbar-cols, 7), 1fr);
     position: fixed; bottom: 0; left: 0; right: 0;
     height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
     padding-bottom: env(safe-area-inset-bottom);

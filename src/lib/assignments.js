@@ -44,6 +44,13 @@ export function listAssignments(userId, opts = {}) {
     where.push('a.course_id = ?');
     params.push(Number(opts.courseId));
   }
+  // 作业页和考试页各看各的：/assignments 只列作业，/exams 只列考试。
+  // 老数据的 kind 由 v11 迁移补成了 'homework'，所以 `kind != 'exam'` 不会漏掉它们。
+  if (opts.kind === 'exam') {
+    where.push("a.kind = 'exam'");
+  } else if (opts.kind === 'homework') {
+    where.push("a.kind != 'exam'");
+  }
   // 「已逾期」是一个**派生**状态，不是 status 列里的值（那一列只有
   // todo / doing / done），所以不能用 status = 'overdue' 去查。
   // 判定口径和页面上的「已过期」统计卡保持一致：没做完 + 有截止时间 + 时间已过。
@@ -292,8 +299,13 @@ export function groupByUrgency(list) {
  *    所以两个 SUM 的条件和 pending 的完全一致（status != 'done'），
  *    只多一个 kind 判断（缺 kind 列的老数据默认 'homework'，归到作业那边）。
  */
-export function assignmentStats(userId) {
+export function assignmentStats(userId, kind = '') {
   const today = todayStr();
+  // kind 可选：不传 = 全部（总览页、导航角标用），
+  // 传 'homework' / 'exam' = 只统计那一类（作业页、考试页各自的统计卡用）。
+  const kindSql = kind === 'exam'
+    ? " AND kind = 'exam'"
+    : (kind === 'homework' ? " AND kind != 'exam'" : '');
   const row = get(
     `SELECT
        SUM(CASE WHEN status != 'done' THEN 1 ELSE 0 END) AS pending,
@@ -302,7 +314,7 @@ export function assignmentStats(userId) {
        SUM(CASE WHEN status != 'done' AND due_at IS NOT NULL AND date(due_at) < date(?) THEN 1 ELSE 0 END) AS overdue,
        SUM(CASE WHEN status != 'done' AND date(due_at) = date(?) THEN 1 ELSE 0 END) AS dueToday,
        SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END) AS done
-     FROM assignments WHERE user_id = ?`,
+     FROM assignments WHERE user_id = ?${kindSql}`,
     today,
     today,
     userId,

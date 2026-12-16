@@ -210,9 +210,11 @@ function buildReminderBody(assignment, course, offset) {
 export async function processDueReminders() {
   const now = nowStr();
   const due = all(
-    `SELECT * FROM reminders
-      WHERE status = 'pending' AND fire_at <= ?
-      ORDER BY fire_at ASC
+    `SELECT r.*, a.kind AS assignment_kind
+       FROM reminders r
+       LEFT JOIN assignments a ON a.id = r.assignment_id
+      WHERE r.status = 'pending' AND r.fire_at <= ?
+      ORDER BY r.fire_at ASC
       LIMIT 50`,
     now,
   );
@@ -220,8 +222,11 @@ export async function processDueReminders() {
   const outcome = { picked: due.length, sent: 0, failed: 0, details: [] };
 
   for (const reminder of due) {
+    // 作业和考试是两个页面：提醒点进去要落到各自那一页
+    // （assignment_kind 是上面 JOIN 出来的；老数据缺 kind 时按作业算）
+    const reminderBase = reminder.assignment_kind === 'exam' ? '/exams' : '/assignments';
     const assignmentUrl = reminder.assignment_id
-      ? `/assignments?highlight=${reminder.assignment_id}`
+      ? `${reminderBase}?highlight=${reminder.assignment_id}`
       : '';
 
     const result = await notifyUser(

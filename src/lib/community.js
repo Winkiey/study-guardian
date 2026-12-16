@@ -15,6 +15,7 @@
  */
 
 import { get, all } from '../db/index.js';
+import config from '../config.js';
 import { schoolIsVerified } from './auth.js';
 import { getSetting, setSetting } from './settings.js';
 import { isNicknameBanned, safeDisplayName } from './nickname.js';
@@ -67,6 +68,8 @@ export function publicProfile(userId) {
  */
 export function canViewAvatar(viewerId, ownerId) {
   if (Number(viewerId) === Number(ownerId)) return true;
+  // 社区下线时，「看别人的头像」这条通道也一起关掉（头像只给自己看）
+  if (!config.enableCommunity) return false;
   const viewer = get('SELECT school FROM users WHERE id = ?', viewerId);
   const owner = get('SELECT school FROM users WHERE id = ?', ownerId);
   if (!viewer || !owner) return false;
@@ -88,6 +91,9 @@ export function canViewAvatar(viewerId, ownerId) {
 export function canViewMaterial(viewerId, ownerId, material) {
   if (!material) return false;
   if (Number(viewerId) === Number(ownerId)) return true;   // 自己的永远能看
+  // 社区下线时：「同校同学公开的资料」这条通道整体关闭 —— 别人一律看不到
+  //（哪怕库里还留着之前 published=1 的行）。重新上线只要把开关打开。
+  if (!config.enableCommunity) return false;
   if (!material.published) return false;                   // 没公开就不给看
   const viewer = get('SELECT school FROM users WHERE id = ?', viewerId);
   const owner = get('SELECT school FROM users WHERE id = ?', ownerId);

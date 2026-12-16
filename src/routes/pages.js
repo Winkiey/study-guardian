@@ -56,7 +56,8 @@ import { renderPage } from '../web/layout.js';
 import { dashboardPage } from '../web/pages/dashboard.js';
 import { timetablePage } from '../web/pages/timetable.js';
 import { coursesPage, courseDetailPage } from '../web/pages/courses.js';
-import { assignmentsPage } from '../web/pages/assignments.js';import { materialsPage, materialPreviewPage, renderUploadForm, renderMaterialEditForm } from '../web/pages/materials.js';
+import { assignmentsPage, examsPage } from '../web/pages/assignments.js';
+import { materialsPage, materialPreviewPage, renderUploadForm, renderMaterialEditForm } from '../web/pages/materials.js';
 import { settingsPage, loginPage } from '../web/pages/settings.js';
 import { importManualPage, importPage, importResultPage } from '../web/pages/import.js';
 import { alumniPage, communityPage } from '../web/pages/community.js';
@@ -114,13 +115,14 @@ function output(res, page, extras = {}) {
 function navStats(userId) {
   const asgStats = assignments.assignmentStats(userId);
   return {
-    pendingAssignments: asgStats.pending,
-    // 拆开的两个数：角标的 title 和作业页都要用（「作业 3 · 考试 1」）
+    // 导航上「作业」「考试」两个角标各数各的（见 layout.js 的 navBadge）：
+    // 作业角标只数作业、考试角标只数考试，不再有一个混在一起的合计
     pendingExams: asgStats.pendingExams,
     pendingHomework: asgStats.pendingHomework,
     materialCount: Number(get('SELECT COUNT(*) AS c FROM materials WHERE user_id = ?', userId)?.c || 0),
-    // 社区角标：同校同学上次我看过之后又公开/更新了几份（看过即清零）
-    communityNew: communityNewCount(userId),
+    // 社区角标：同校同学上次我看过之后又公开/更新了几份（看过即清零）。
+    // 社区下线时不算 —— 导航里也没有那一项。
+    communityNew: config.enableCommunity ? communityNewCount(userId) : 0,
   };
 }
 
@@ -146,6 +148,7 @@ export function registerPages(router) {
       username,
       registerOpen: p.open,
       inviteRequired: p.inviteRequired,
+      communityEnabled: config.enableCommunity,
     }), { user: null, stats: {} });
   };
 
@@ -493,7 +496,8 @@ export function registerPages(router) {
       user: ctx.user,
       course,
       materials: materials.listMaterials(userId, { courseId: id, limit: 12 }),
-      assignments: assignments.listAssignments(userId, { courseId: id }).slice(0, 12),
+      assignments: assignments.listAssignments(userId, { courseId: id, kind: 'homework' }).slice(0, 12),
+      exams: assignments.listAssignments(userId, { courseId: id, kind: 'exam' }).slice(0, 12),
       assignmentScore: assignments.assignmentScoreSummary(userId, id),
     }), { user: ctx.user, stats: navStats(userId) });
   }));
@@ -507,6 +511,9 @@ export function registerPages(router) {
    *     用户名是登录凭据，同校陌生人拿到就等于把「试密码」的起点送出去。
    */
   router.get('/community', page(async (ctx) => {
+    // 社区下线时整页 404（导航里也已经没有入口了）。
+    // 代码都留着 —— 在 .env 里设 ENABLE_COMMUNITY=1 重启即可恢复。
+    if (!config.enableCommunity) throw notFound('校友社区已下线');
     const userId = ctx.user.id;
     const school = String(ctx.user.school || '').trim();
 
@@ -565,6 +572,7 @@ export function registerPages(router) {
   }));
 
   router.get('/community/:id', page(async (ctx) => {
+    if (!config.enableCommunity) throw notFound('校友社区已下线');
     const userId = ctx.user.id;
     const ownerId = Number.parseInt(ctx.params.id, 10);
     if (!Number.isInteger(ownerId) || ownerId <= 0) throw notFound('没有这个校友');
@@ -589,7 +597,12 @@ export function registerPages(router) {
   // 作业
   // ==========================================================
 
-  router.get('/assignments', page(async (ctx) => {
+  /**
+   * 作业页和考试页是同一个处理器的两种 kind：
+   *   /assignments 只列作业（kind='homework'），/exams 只列考试（kind='exam'）。
+   * 两页的筛选、课程下拉、统计都各算各的 —— 所以「待办合计」不会把考试算进作业里。
+   */
+  const assignmentKindPage = (kind) => page(async (ctx) => {
     const userId = ctx.user.id;
     const status = ctx.url.searchParams.get('status') || '';
     const courseId = ctx.url.searchParams.get('courseId') || '';
@@ -597,6 +610,7 @@ export function registerPages(router) {
 
     const list = assignments.listAssignments(userId, {
       courseId: courseId || undefined,
+      kind,
       // 「已逾期」是派生状态，走 overdue 那条路（见 listAssignments 的注释）。
       // 其余情况：done 单独放行，all 靠 includeDone 放行，默认只看没做完的。
       overdue: status === 'overdue',
@@ -606,19 +620,22 @@ export function registerPages(router) {
 
     const channels = notify.listChannels(userId).filter((c) => c.enabled);
     const settings = getSettings(userId, settingDefaults());
+    const render = kind === 'exam' ? examsPage : assignmentsPage;
 
-    output(ctx.res, assignmentsPage({
+    output(ctx.res, render({
       user: ctx.user,
       assignments: list,
       grouped: assignments.groupByUrgency(list),
       courses: courses.listCourses(userId),
-      stats: assignments.assignmentStats(userId),
+      stats: assignments.assignmentStats(userId, kind),
       filters: { status, courseId, highlightId },
       channels,
       defaultOffsets: settings.default_remind_offsets || '1440,120',
       highlightId,
     }), { user: ctx.user, stats: navStats(userId) });
-  }));
+  });
+  router.get('/assignments', assignmentKindPage('homework'));
+  router.get('/exams', assignmentKindPage('exam'));
 
   // ==========================================================
   // 资料
@@ -644,6 +661,8 @@ export function registerPages(router) {
       stats: materials.materialStats(userId, courseId || undefined),
       filters: { keyword, category, courseId },
       storage: storageInfo(),
+      // 社区下线时，资料库里所有「公开给同校」的入口都不渲染
+      communityEnabled: config.enableCommunity,
       // ⚠️ 学校没从名单里选过时，「公开给同校」是**确定无效**的
       //    （community.js 的 sameSchool 对未验证校名直接 false）。
       //    页面据此在三处说实话：列表顶部横幅、行上的徽标、编辑表单的说明。
@@ -658,6 +677,7 @@ export function registerPages(router) {
       }),
       editFormTemplate: renderMaterialEditForm({
         courses: courses.listCourses(userId),
+        communityEnabled: config.enableCommunity,
         schoolVerified: schoolIsVerified(ctx.user.school),
         hasNickname: Boolean(String(ctx.user.display_name || '').trim()),
       }),
@@ -742,6 +762,7 @@ export function registerPages(router) {
       // 只有本人会用到它，所以看别人的资料时不注入。
       editFormTemplate: isOwner ? renderMaterialEditForm({
         courses: courses.listCourses(userId),
+        communityEnabled: config.enableCommunity,
         schoolVerified: schoolIsVerified(ctx.user.school),
         hasNickname: Boolean(String(ctx.user.display_name || '').trim()),
       }) : '',
@@ -774,6 +795,9 @@ export function registerPages(router) {
       schoolVerified: schoolIsVerified(ctx.user.school),
       // 用来提醒「换学校会让已公开的资料换边」—— 见 settings.js 里那一句
       myPublishedCount: myPublishedCount(userId),
+      // 社区下线时，和社区相关的提示（校友社区、公开资料换边、学院专业可见性）
+      // 整段不渲染
+      communityEnabled: config.enableCommunity,
     }), { user: ctx.user, stats: navStats(userId) });
   }));
 

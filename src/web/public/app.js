@@ -1024,8 +1024,13 @@ function initAssignments() {
   const tpl = document.getElementById('assignment-form-template');
   if (!tpl) return;
 
-  /** 打开新建/编辑弹窗 */
-  async function openForm(assignment) {
+  /**
+   * 打开新建/编辑弹窗。
+   * @param {object|null} assignment 传了就是编辑
+   * @param {{kind?: 'homework'|'exam'}} [opts] 新建时的默认类型
+   *   —— /exams 页上的按钮带 data-kind="exam"，从那边点进来「这是什么」默认就是考试。
+   */
+  async function openForm(assignment, { kind = 'homework' } = {}) {
     const frag = fromTemplate('assignment-form-template');
     const form = frag.querySelector('form');
     // 模板克隆后 id 会重复，但因为我们一次只插一个弹窗，实际不会冲突
@@ -1100,9 +1105,6 @@ function initAssignments() {
       form.querySelector('[name=courseId]').value = assignment.course_id ?? '';
       form.querySelector('[name=priority]').value = String(assignment.priority ?? 1);
       form.querySelector('[name=description]').value = assignment.description || '';
-      form.querySelector('[name=status]').value = assignment.status || 'todo';
-      form.querySelector('[name=progress]').value = assignment.progress ?? 0;
-      form.querySelector('[name=score]').value = assignment.score ?? '';
 
       // due_at 是 'YYYY-MM-DD HH:MM'，datetime-local 需要 'YYYY-MM-DDTHH:MM'
       if (assignment.due_at) {
@@ -1124,6 +1126,8 @@ function initAssignments() {
       const pad = (n) => String(n).padStart(2, '0');
       form.querySelector('[name=dueAt]').value =
         `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T23:59`;
+      // 从 /exams 的「新建考试」点进来时，默认就是考试（作业页点进来还是作业）
+      form.querySelector('[name=kind]').value = kind === 'exam' ? 'exam' : 'homework';
     }
 
     // 从 URL 参数带上 courseId（从课程详情页点「新建作业」时）
@@ -1145,15 +1149,15 @@ function initAssignments() {
 
       try {
         const raw = formToObject(form);
+        // 状态 / 进度 / 得分已经不在表单里了（用户说没必要）。
+        // 不传这三个字段：新建时服务端用默认值（todo / 0 / null），
+        // 编辑时保留原来的值不动（updateAssignment 对 undefined 是「不改」）。
         const payload = {
           title: raw.title,
           courseId: raw.courseId || null,
           priority: Number(raw.priority),
           dueAt: raw.dueAt,
           description: raw.description,
-          status: raw.status,
-          progress: Number(raw.progress || 0),
-          score: raw.score === '' ? null : Number(raw.score),
           remindOffsets: raw.remindOffsets,
           notifyChannels: Array.isArray(raw.channel) ? raw.channel.join(',') : (raw.channel || ''),
           // 考试专属。作业时 kind='homework'、三格留空即可。
@@ -1185,12 +1189,20 @@ function initAssignments() {
       }
     });
 
-    openModal({ title: assignment ? '编辑作业' : '新建作业', content: frag });
+    const isExamForm = form.querySelector('[name=kind]')?.value === 'exam';
+    openModal({
+      title: assignment
+        ? (assignment.kind === 'exam' ? '编辑考试' : '编辑作业')
+        : (isExamForm ? '新建考试' : '新建作业'),
+      content: frag,
+    });
   }
 
   document.addEventListener('click', async (e) => {
-    if (e.target.closest('[data-new-assignment]')) {
-      openForm(null);
+    const newBtn = e.target.closest('[data-new-assignment]');
+    if (newBtn) {
+      // 考试页上的按钮带 data-kind="exam"，作业页上的不带
+      openForm(null, { kind: newBtn.dataset.kind === 'exam' ? 'exam' : 'homework' });
       return;
     }
 
@@ -1220,7 +1232,9 @@ function initAssignments() {
 
   // 从总览页点「新建作业」跳过来时自动打开表单
   if (new URLSearchParams(location.search).get('new') === '1') {
-    openForm(null);
+    // 在 /exams 页上带 ?new=1 来的（比如课程详情页的「新建考试」）默认是考试
+    const isExamPage = Boolean(document.querySelector('[data-new-assignment][data-kind="exam"]'));
+    openForm(null, { kind: isExamPage ? 'exam' : 'homework' });
     const url = new URL(location.href);
     url.searchParams.delete('new');
     history.replaceState(null, '', url);

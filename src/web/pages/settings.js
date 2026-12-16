@@ -86,6 +86,9 @@ export function settingsPage({
   schoolVerified = false,
   // 我公开出去几份。用来在「学校」那一栏提醒：换学校会让这些资料**换边**。
   myPublishedCount = 0,
+  // 社区下线时，学校/学院专业那些「谁能看到」的社区提示都不显示
+  //（相关代码全留着，ENABLE_COMMUNITY 打开后会原样回来）。
+  communityEnabled = true,
 }) {
   const body = `
 ${pageHeader({
@@ -471,7 +474,7 @@ ${card({
       这里是你自己的账号。你的课表、作业、课件和提醒都只存在这个账号下，
       别人注册了账号也看不到 —— 同一个站点上每个人的数据是分开的。
       用户名不能和别人的重复（大写小写算同一个），所以别忘了它。
-      用户名<strong>永远不显示给校友社区里的其他人</strong>，那边只看得到昵称。
+      ${communityEnabled ? '用户名<strong>永远不显示给校友社区里的其他人</strong>，那边只看得到昵称。' : ''}
     </p>
   <form class="form" data-profile-form>
     <div class="form__row">
@@ -510,7 +513,7 @@ ${card({
         <label class="field__label" for="pf_name">怎么称呼你</label>
         <input id="pf_name" class="input" name="displayName" maxlength="24"
                value="${escapeHtml(user?.display_name || '')}" placeholder="例如：小王">
-        <p class="field__help">首页问候语和校友社区里都显示这个。</p>
+        <p class="field__help">${communityEnabled ? '首页问候语和校友社区里都显示这个。' : '首页问候语里显示这个。'}</p>
       </div>
     </div>
     <div class="field">
@@ -518,19 +521,19 @@ ${card({
       ${schoolInput({ id: 'pf_school', value: user?.school || '' })}
       ${/* 老账号的学校是手填的（那时候还没有名单）。不能因为对不上名单就
            把它删掉 —— 那是用户自己填的。所以这里只做标记 + 提示重选。 */ ''}
-      ${user?.school && !schoolVerified ? `<p class="field__help text-warn">
+      ${communityEnabled && user?.school && !schoolVerified ? `<p class="field__help text-warn">
         ⚠️ 现在填的「${escapeHtml(user.school)}」<strong>不在学校名单里</strong>，
         所以你还进不了校友社区（社区按学校分，名字对不上就找不到同学）。
         从下面的候选里挑一个保存一下就好。
       </p>` : ''}
-      ${!user?.school ? `<p class="field__help">
+      ${communityEnabled && !user?.school ? `<p class="field__help">
         还没填学校。填了才能进校友社区 —— 到时候能看到同校同学公开的资料。
       </p>` : ''}
       ${/* ⚠️ 改学校会**静默**改变已公开资料的可见范围：原来同校的人立刻看不到，
            新学校的人突然能看到了，而两边都不会有任何提示。
            这是个不该让人事后才反应过来的后果，所以常驻写在这里。
            （只有真的公开过东西的人才会看到这一句 —— 没公开过就不吓唬人。） */ ''}
-      ${schoolVerified && myPublishedCount > 0 ? `<p class="field__help field__help--warn">
+      ${communityEnabled && schoolVerified && myPublishedCount > 0 ? `<p class="field__help field__help--warn">
         ⚠️ 你有 <strong>${Number(myPublishedCount)} 份</strong>资料正公开给同校同学。
         换一所学校会让它们<strong>立刻换边</strong> —— 现在这所学校的同学看不到了，
         新学校的人则马上能看到、能下载。换之前想清楚。
@@ -548,10 +551,10 @@ ${card({
                value="${escapeHtml(user?.major || '')}" placeholder="例如：金融科技">
       </div>
     </div>
-    <p class="field__help">
+    ${communityEnabled ? `<p class="field__help">
       学院和专业<strong>只有同校同学能看到</strong>（在校友社区里）。
       站外的人、别的学校的人都看不到。
-    </p>
+    </p>` : ''}
     <div class="form__actions">
       <button type="submit" class="btn btn--primary">保存资料</button>
     </div>
@@ -787,6 +790,7 @@ export function loginPage({
   username = '',
   inviteRequired = false,
   registerOpen = true,
+  communityEnabled = true,
 } = {}) {
   /**
    * 一条提示。
@@ -901,9 +905,11 @@ export function loginPage({
             ${schoolInput({ id: 'rg_school', value: '' })}
             <p class="field__help">
               打几个字会跳出候选，<strong>从里面挑一个</strong>。
-              以后「校友社区」是按学校分的 —— 校名写得不一致就找不到同学，
-              所以只认名单里的校名（手填的「北大」不算「北京大学」）。
-              留空也能注册，但那样不参与校友社区。
+              ${communityEnabled
+    ? '以后「校友社区」是按学校分的 —— 校名写得不一致就找不到同学，'
+      + '所以只认名单里的校名（手填的「北大」不算「北京大学」）。'
+      + '留空也能注册，但那样不参与校友社区。'
+    : '留空也能注册。'}
             </p>
           </div>
           <div class="form__row">

@@ -98,6 +98,7 @@ export function courseDetailPage({
   course,
   materials,
   assignments,
+  exams = [],
   assignmentScore,
   canEdit = true,
 }) {
@@ -261,6 +262,14 @@ ${card({
       : `<p class="muted">这门课还没有登记作业。<a href="/assignments?new=1&courseId=${course.id}">新建作业 →</a></p>`,
   })}
 
+${/* 考试和作业分开列（和 /assignments、/exams 两个页面一致）。 */ ''}
+${exams.length ? card({
+    title: `考试（${exams.length}）`,
+    actions: `<a class="link" href="/exams?courseId=${course.id}">全部 ${icon('chevronRight', 14)}</a>
+              <a class="btn btn--primary btn--sm" href="/exams?new=1&courseId=${course.id}">${icon('plus', 15)}<span>新建</span></a>`,
+    body: `<ul class="task-list">${exams.map(assignmentRow).join('')}</ul>`,
+  }) : ''}
+
 ${course.notes ? card({ title: '备注', body: `<div class="prose">${nl2br(course.notes)}</div>` }) : ''}
 `;
 
@@ -284,12 +293,14 @@ function materialRow(m) {
 
 function assignmentRow(a) {
   const tone = a.isOverdue ? 'danger' : a.urgency === 'urgent' ? 'warn' : 'neutral';
+  // 考试和作业现在是两个页面：这里点进去要落到对应的那一页
+  const base = a.isExam ? '/exams' : '/assignments';
   return `<li class="task">
   ${assignmentCheck({ id: a.id, status: a.status, title: a.title })}
-  <a class="task__main" href="/assignments?highlight=${a.id}">
+  <a class="task__main" href="${base}?highlight=${a.id}">
     <span class="task__title${a.status === 'done' ? ' is-done' : ''}">${escapeHtml(a.title)}</span>
-    <span class="task__meta">${escapeHtml(a.dueLabel)} · ${escapeHtml(a.dueDistance)}</span>
+    <span class="task__meta">${a.isExam ? '开考 ' : ''}${escapeHtml(a.dueLabel)} · ${escapeHtml(a.dueDistance)}</span>
   </a>
-  <span class="badge badge--${tone}">${escapeHtml(a.status === 'done' ? '已完成' : URGENCY_LABELS[a.urgency] || '')}</span>
+  ${a.status === 'done' ? '' : `<span class="badge badge--${tone}">${escapeHtml(URGENCY_LABELS[a.urgency] || '')}</span>`}
 </li>`;
 }

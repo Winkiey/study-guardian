@@ -25,6 +25,10 @@ import zlib from 'node:zlib';
 
 const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'sg-avatar-test-'));
 process.env.DATA_DIR = DATA_DIR;
+// 社区默认是下线的（ENABLE_COMMUNITY 关着）。这个文件测的正是**社区开着时**
+// 头像/资料的可见性规则 —— 所以要把开关打开，否则「同校能看」那几条会全红。
+// 社区关掉时的行为在 e2e 里单独验（/community 404 等）。
+process.env.ENABLE_COMMUNITY = '1';
 
 let avatar;
 let community;

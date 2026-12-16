@@ -43,6 +43,10 @@ function categoryOptions(selected) {
 export function materialsPage({
   user, materials, courses, stats, filters, storage,
   uploadFormTemplate = '', editFormTemplate = '', schoolVerified = false, hasNickname = true,
+  // 社区下线时（ENABLE_COMMUNITY 关着，默认就是关的）所有「公开给同校」的入口都不渲染：
+  // 学校未验证的横幅、每人公开了几份的徽标、底部的批量公开条 ——
+  // 代码全留着，重新打开社区时这一项传 true 就原样回来。
+  communityEnabled = true,
 }) {
   // 「作用于哪些」的一句话说明。批量按钮最怕的是用户不知道自己会改到多少东西，
   // 所以把范围用文字摊开：是全部，还是某个分类 / 某门课。
@@ -88,7 +92,7 @@ ${pageHeader({
     actions: `<button type="button" class="btn btn--primary" data-upload-material>${icon('upload', 17)}<span>上传资料</span></button>`,
   })}
 
-${showSchoolWarning && publishedHere ? `
+${communityEnabled && showSchoolWarning && publishedHere ? `
 <div class="notice notice--warn" data-school-publish-warning>
   <div class="notice__icon">${icon('alert', 18)}</div>
   <div class="notice__body">
@@ -151,12 +155,13 @@ ${materials.length === 0
           : '把老师发的课件传上来，之后不管在哪台设备上都能直接打开看，不用再翻微信/QQ 聊天记录。',
         action: `<button type="button" class="btn btn--primary" data-upload-material>${icon('upload', 17)}<span>上传资料</span></button>`,
       })
-      : `<ul class="material-list">${materials.map((m) => materialRow(m, schoolVerified, backQuery)).join('')}</ul>
+      : `<ul class="material-list">${materials.map((m) => materialRow(m, schoolVerified, backQuery, communityEnabled)).join('')}</ul>
 
-${/* 批量公开。作用范围是**当前筛选**（分类/课程），不是整个资料库 ——
-     资料库里常混着老师发的东西、带答案的、自己整理的笔记，
+${/* 批量公开（社区下线时不渲染）。作用范围是**当前筛选**（分类/课程），
+     不是整个资料库 —— 资料库里常混着老师发的东西、带答案的、自己整理的笔记，
      一刀切全公开是这一屏里最容易出事的按钮。所以文案里明确写出
      「这一屏的 N 份」，并在点下去时再确认一次。 */ ''}
+${communityEnabled ? `
 <div class="bulk-bar" data-bulk-publish
      data-category="${escapeHtml(filters.category || '')}"
      data-course-id="${escapeHtml(String(filters.courseId || ''))}">
@@ -185,7 +190,8 @@ ${/* 批量公开。作用范围是**当前筛选**（分类/课程），不是�
       <span>全部取消公开</span>
     </button>
   </div>
-</div>`}
+</div>
+` : ''}`}
 
 ${storage?.lowSpace ? `
 <div class="notice notice--warn mt-lg">
@@ -213,7 +219,7 @@ ${editFormTemplate}
  * ⚠️ 操作按钮放在 `<a>` **外面**：交互元素不能嵌套。放里面的话点「删除」
  * 会同时触发「打开这份资料」，键盘和读屏也会乱。
  */
-function materialRow(m, schoolVerified = true, backQuery = '') {
+function materialRow(m, schoolVerified = true, backQuery = '', communityEnabled = true) {
   // 分类（课件/作业/其他）和文件类型（演示文稿/PDF…）是**两回事**：
   // 前者是筛选用的维度，后者是"这是什么文件"。两个都有用，都放上。
   const metaParts = [m.categoryLabel, m.kindLabel, m.sizeLabel, m.updated_at?.slice(5, 10)]
@@ -223,7 +229,8 @@ function materialRow(m, schoolVerified = true, backQuery = '') {
   // 公开徽标要说**实话**：学校没从名单里选过时，标成「同校可见」是假的
   //（sameSchool 对未验证的校名直接返回 false，同学一份都看不到）。
   // 所以那时候画一个黄色警告徽标，而不是一个让人安心的蓝色徽标。
-  const publishedBadge = !m.published ? ''
+  // 社区下线时整个不画 —— 公开这件事现在不存在。
+  const publishedBadge = !communityEnabled || !m.published ? ''
     : schoolVerified
       ? `<span class="badge badge--primary" title="同校同学能看到并下载这份资料">${icon('users', 12)} 同校可见</span>`
       : `<span class="badge badge--warn" title="你的学校还没从名单里选过，现在谁也看不到这份资料。去设置里选一所学校就会立刻生效。">${icon('alert', 12)} 还没人能看到</span>`;
@@ -609,7 +616,14 @@ export function renderUploadForm({ courses, maxUploadMB, currentCourseId }) {
 // 编辑资料表单
 // ============================================================
 
-export function renderMaterialEditForm({ courses, schoolVerified = true, hasNickname = true }) {
+export function renderMaterialEditForm({
+  courses,
+  schoolVerified = true,
+  hasNickname = true,
+  // 社区下线时，编辑表单里那个「公开给同校同学」的勾选格整个不渲染。
+  // 数据里的 published 字段原样保留；重新上线时会一起回来。
+  communityEnabled = true,
+}) {
   return `<template id="material-edit-template">
   <form class="form" data-material-edit-form>
     <input type="hidden" name="id">
@@ -644,6 +658,7 @@ export function renderMaterialEditForm({ courses, schoolVerified = true, hasNick
       <label class="field__label" for="me_desc">说明</label>
       <textarea id="me_desc" class="input input--area" name="description" rows="3"></textarea>
     </div>
+    ${communityEnabled ? `
     ${/* ⚠️ 默认**不勾**，而且是每份资料单独设。
          用户在需求里就说清了：有些资料不适合公开（老师的东西、带答案的、
          自己整理的笔记），所以不能给一个"整个资料库一刀切"的开关。 */ ''}
@@ -680,6 +695,7 @@ export function renderMaterialEditForm({ courses, schoolVerified = true, hasNick
         </span>
       </label>
     </div>
+` : ''}
     <div class="form__actions">
       <button type="button" class="btn btn--ghost" data-modal-close>取消</button>
       <button type="submit" class="btn btn--primary">保存</button>
